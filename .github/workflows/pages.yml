@@ -22,7 +22,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Conferir o cálculo contra a planilha
+      - name: Conferir o cálculo
         run: node tests/testar-calculo.js
       - name: Preparar arquivos do site
         run: |

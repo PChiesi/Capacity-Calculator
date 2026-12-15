@@ -7,11 +7,13 @@
                  (I = ARRED(dias × %acumulado antes), J = ARRED(dias × %acumulado até ele),
                   dias úteis = J − I, ou no mínimo 1 em "Conta 1 dia inteiro"),
                  módulos em sequência, terminando no fim de vigência (DIATRABALHO.INTL)
-   Alocação .... esforço do módulo = dias do módulo no projeto × (1 − reaproveitamento), em pessoa-dias;
+   Alocação .... esforço do módulo = dias exatos do módulo no projeto × (1 − reaproveitamento), em pessoa-dias;
                  pessoas = esforço ÷ dias úteis do período (1 = uma pessoa o dia todo);
+                 projeto que começaria antes do planejamento: os módulos são apertados entre o início
+                 do planejamento e o fim de vigência (mais pessoas ao mesmo tempo);
                  demandas: pessoas = horas por dia ÷ carga diária
    Capacity .... pessoas (FTE) no mês = soma, em cada linha, de pessoas × dias úteis da linha no mês
-                 ÷ dias úteis do mês; adicional = máx(0, necessário − atual)
+                 ÷ dias úteis do mês ÷ disponibilidade da equipe; adicional = máx(0, necessário − atual)
 
    Datas são números de dia (dias desde 01/01/1970, UTC) para não sofrer com fuso horário.
    Funciona no navegador (window.Calc) e no Node (require) — os testes usam o Node.
@@ -137,27 +139,62 @@
   /** Reaproveitamento é a parte já pronta (0 a 1): o esforço que sobra é 1 − reaproveitamento */
   const fatorReap = r => { const v = Number(r) || 0; return Math.min(1, Math.max(0, 1 - v)); };
 
+  /** Primeiro dia do planejamento: a data escolhida ou o 1º dia do mês inicial da capacity */
+  function inicioPlanejamento(cfg) {
+    const d = toDay(cfg.inicioPlanejamento);
+    if (d != null) return d;
+    const m = /^(\d{4})-(\d{2})/.exec(cfg.mesInicio || '');
+    return m ? Math.round(Date.UTC(+m[1], +m[2] - 1, 1) / DAY) : null;
+  }
+
+  /** Janelas dos módulos de um projeto que começaria antes do planejamento, apertadas entre o início do
+      planejamento e o fim de vigência, na mesma ordem e na mesma proporção. null = não precisa apertar. */
+  function comprimir(cr, cal, limite) {
+    if (limite == null || cr.inicio == null || cr.inicio >= limite) return null;
+    const D = cr.fimUtil;
+    if (D < limite) return { passado: true };
+    const L0 = cal.workday(limite - 1, 1);
+    const W = cal.networkdays(L0, D);
+    const total = cr.diasCronograma;
+    if (W <= 0 || total <= 0) return { passado: true };
+    let acum = 0;
+    return {
+      passado: false, dias: W, fator: total / W,
+      janelas: cr.linhas.map(l => {
+        const a = acum; acum += l.diasUteis;
+        const s = Math.min(W - 1, Math.floor((a * W) / total + 1e-9));
+        const e = Math.max(s, Math.min(W - 1, Math.ceil((acum * W) / total - 1e-9) - 1));
+        return { ini: cal.workday(L0, s), fim: cal.workday(L0, e) };
+      }),
+    };
+  }
+
   /** Todas as linhas da alocação: um projeto × módulo por linha, mais as demandas.
       Cada linha tem esforço (pessoa-dias) e "pessoas": quantas pessoas trabalham nela por dia útil do período. */
   function alocacao(state) {
     const cfg = state.config || {};
     const cal = calendar(cfg.calendario || 'uteis', state.feriados);
+    const limite = cfg.antesDoInicio === 'ignorar' ? null : inicioPlanejamento(cfg);
     const linhas = [];
     (state.projetos || []).forEach(p => {
       const cr = cronograma(state, p);
-      cr.linhas.forEach(l => {
+      const cp = comprimir(cr, cal, limite);
+      cr.linhas.forEach((l, i) => {
         const modulo = l.modulo;
         const cfgMod = (p.modulos && p.modulos[modulo.id]) || {};
         const doCronograma = l.inicio != null;
-        const ini = doCronograma ? l.inicio : toDay(cfgMod.ini);
-        const fim = doCronograma ? l.fim : toDay(cfgMod.fim);
+        let ini = doCronograma ? l.inicio : toDay(cfgMod.ini);
+        let fim = doCronograma ? l.fim : toDay(cfgMod.fim);
+        let origem = doCronograma ? 'cronograma' : (ini != null && fim != null ? 'manual' : 'sem data');
+        if (cp && cp.passado) { ini = fim = null; origem = 'antes do planejamento'; }
+        else if (cp) { ini = cp.janelas[i].ini; fim = cp.janelas[i].fim; origem = 'apertado'; }
         const reap = Number(cfgMod.reap) || 0;
-        const esforco = l.diasUteis * fatorReap(reap);
+        // o esforço é o dia exato do módulo: o "mínimo de 1 dia" do cronograma só arruma a agenda, não cria trabalho
+        const esforco = l.diasExatos * fatorReap(reap);
         const H = ini != null && fim != null ? cal.networkdays(ini, fim) : 0;
         linhas.push({
-          tipo: 'Etapa', projeto: p, modulo, ini, fim, reap, diasModulo: l.diasUteis, esforco, diasUteis: H,
-          origem: doCronograma ? 'cronograma' : (ini != null && fim != null ? 'manual' : 'sem data'),
-          pessoas: H > 0 ? esforco / H : 0,
+          tipo: 'Etapa', projeto: p, modulo, ini, fim, reap, diasModulo: l.diasUteis, esforco, diasUteis: H, origem,
+          fatorAperto: cp && !cp.passado ? cp.fator : null, pessoas: H > 0 ? esforco / H : 0,
         });
       });
     });
@@ -200,10 +237,14 @@
     return diasMes > 0 ? (l.pessoas * cal.networkdays(a, b)) / diasMes : 0;
   }
 
+  /** Disponibilidade da equipe para o trabalho planejado (0 a 1): férias, reuniões e afins ficam de fora */
+  const disponibilidade = cfg => { const v = Number(cfg.disponibilidade); return v > 0 && v <= 1 ? v : 1; };
+
   function capacity(state, linhas) {
     const cfg = state.config || {};
     linhas = linhas || alocacao(state);
     const cal = calendar(cfg.calendario || 'uteis', state.feriados);
+    const disp = disponibilidade(cfg);
     const lista = meses(cfg);
     const padrao = Number(cfg.fteAtualPadrao);
     const porProjeto = new Map();
@@ -211,7 +252,7 @@
       const lim = limitesMes(ym);
       let total = 0;
       linhas.forEach(l => {
-        const v = fteNoMes(l, lim, cal);
+        const v = fteNoMes(l, lim, cal) / disp;
         if (!v) return;
         total += v;
         const key = l.tipo === 'Demanda' ? 'demanda:' + (l.demanda.nome || 'Demandas') : 'projeto:' + l.projeto.id;
@@ -223,7 +264,18 @@
       const atual = atualRaw != null && atualRaw !== '' ? Number(atualRaw) : (isNaN(padrao) ? 0 : padrao);
       return { mes: ym, necessario: total, atual, adicional: Math.max(0, total - atual) };
     });
-    return { meses: rows, porProjeto: [...porProjeto.values()] };
+    // Esforço que não aparece no gráfico: fora dos meses escolhidos, sem datas ou todo antes do planejamento
+    const ini = limitesMes(lista[0]).ini, fim = limitesMes(lista[lista.length - 1]).fim;
+    const fora = { antes: 0, depois: 0, semData: [], passado: [] };
+    linhas.forEach(l => {
+      if (l.tipo === 'Etapa' && l.origem === 'sem data' && l.esforco > 0 && !fora.semData.includes(l.projeto.nome)) fora.semData.push(l.projeto.nome);
+      if (l.tipo === 'Etapa' && l.origem === 'antes do planejamento' && !fora.passado.includes(l.projeto.nome)) fora.passado.push(l.projeto.nome);
+      if (l.ini == null || l.fim == null || !l.pessoas) return;
+      if (l.ini < ini) fora.antes += l.pessoas * cal.networkdays(l.ini, Math.min(l.fim, ini - 1));
+      if (l.fim > fim) fora.depois += l.pessoas * cal.networkdays(Math.max(l.ini, fim + 1), l.fim);
+    });
+    const picoAdicional = rows.reduce((m, r) => Math.max(m, r.adicional), 0);
+    return { meses: rows, porProjeto: [...porProjeto.values()], fora, disponibilidade: disp, contratar: Math.ceil(picoAdicional - 1e-9) };
   }
 
   /* ----- Feriados de SP (gerador) ----- */
@@ -260,7 +312,7 @@
 
   const Calc = {
     toDay, toIso, weekday, calendar, round0, diasModulo, modulosDoProjeto, resumoModulos,
-    cronograma, alocacao, cargaDiaria, fatorReap, capacity, meses, limitesMes, fteNoMes, pascoa, feriadosSP,
+    cronograma, alocacao, cargaDiaria, fatorReap, inicioPlanejamento, comprimir, disponibilidade, capacity, meses, limitesMes, fteNoMes, pascoa, feriadosSP,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Calc;
   else root.Calc = Calc;

@@ -110,7 +110,50 @@ const f27 = Calc.feriadosSP(2027).map(f => f.data);
   igual('demanda de meio dia por 10 dos 23 dias úteis', cap.meses[0].necessario, 0.5 * 10 / 23);
 }
 
-/* 4) Exemplo: a soma da capacity fecha com o esforço de todas as linhas */
+/* 4) Esforço exato, aperto antes do planejamento, disponibilidade e o que fica fora */
+{
+  // "Conta 1 dia inteiro" arruma a agenda, mas não cria trabalho: o esforço continua sendo o dia exato
+  const st = estado({ projetos: [{ id: 'p', nome: 'P', dias: 10, fim: '2027-03-31', modulos: {} }] });
+  st.modulos[1].itens[0].dias = 99;
+  const L = Calc.alocacao(st);
+  igual('módulo de 0,1 dia: janela de 1 dia', L[0].diasUteis, 1);
+  igual('módulo de 0,1 dia: esforço 0,1', L[0].esforco, 0.1);
+  igual('esforço do projeto = 10', L.reduce((s, l) => s + l.esforco, 0), 10);
+}
+{
+  // Projeto de 20 dias que termina em 12/03/2027 começaria em 12/02; o planejamento começa em 01/03 (10 dias úteis)
+  const st = estado({ projetos: [{ id: 'p', nome: 'P', dias: 20, fim: '2027-03-12', modulos: {} }] });
+  const cr = Calc.cronograma(st, st.projetos[0]);
+  igual('cronograma continua começando em 15/02', iso(cr.inicio), '2027-02-15');
+  let L = Calc.alocacao(st);
+  igual('apertado: origem', L[0].origem, 'apertado');
+  igual('apertado: A de 01/03 a 05/03', iso(L[0].ini) + ' ' + iso(L[0].fim), '2027-03-01 2027-03-05');
+  igual('apertado: B de 08/03 a 12/03', iso(L[1].ini) + ' ' + iso(L[1].fim), '2027-03-08 2027-03-12');
+  igual('apertado: 2 pessoas', L[0].pessoas, 2);
+  let cap = Calc.capacity(st, L);
+  igual('apertado: março soma os 20 pessoa-dias', cap.meses[0].necessario * 23, 20);
+  igual('apertado: nada fora do período', cap.fora.antes, 0);
+  st.config.antesDoInicio = 'ignorar';
+  L = Calc.alocacao(st); cap = Calc.capacity(st, L);
+  igual('ignorar: 1 pessoa', L[0].pessoas, 1);
+  igual('ignorar: 10 pessoa-dias antes do primeiro mês', cap.fora.antes, 10);
+  st.config.antesDoInicio = 'apertar';
+  st.projetos[0].fim = '2027-02-26';
+  L = Calc.alocacao(st); cap = Calc.capacity(st, L);
+  igual('projeto todo antes do planejamento: fica de fora e avisa', cap.fora.passado.join(), 'P');
+  igual('projeto todo antes do planejamento: sem pessoas', L[0].pessoas, 0);
+}
+{
+  const st = estado({ demandas: [{ id: 'd', nome: 'S', inicio: '2027-03-01', fim: '2027-03-31', horas: 7.75, reap: 0 }] });
+  st.config.disponibilidade = 0.8; st.config.fteAtualPadrao = 1;
+  const cap = Calc.capacity(st);
+  igual('disponibilidade de 80%: 1 pessoa de trabalho pede 1,25', cap.meses[0].necessario, 1.25);
+  igual('pessoas a contratar no pico (arredondado para cima)', cap.contratar, 1);
+  st.projetos = [{ id: 'p', nome: 'Sem data', dias: 10, fim: '', modulos: {} }];
+  igual('projeto sem datas aparece no aviso', Calc.capacity(st).fora.semData.join(), 'Sem data');
+}
+
+/* 5) Exemplo: a soma da capacity fecha com o esforço de todas as linhas */
 {
   const st = clone(EXEMPLO); st.feriados = fer([2026, 2027, 2028]); st.config.meses = 14; st.config.mesInicio = '2026-12';
   const L = Calc.alocacao(st);
@@ -118,7 +161,8 @@ const f27 = Calc.feriadosSP(2027).map(f => f.data);
   const somaMeses = Calc.capacity(st, L).meses.reduce((s, m) => { const lim = Calc.limitesMes(m.mes); return s + m.necessario * cal.networkdays(lim.ini, lim.fim); }, 0);
   const esforco = L.reduce((s, l) => s + l.esforco, 0);
   igual('exemplo: pessoa-dias por mês somam o esforço total', +somaMeses.toFixed(6), +esforco.toFixed(6));
-  igual('exemplo: nenhum módulo do cronograma passa de 1 pessoa', L.filter(l => l.tipo === 'Etapa').every(l => l.pessoas <= 1 + 1e-9), true);
+  const esperado = st.projetos.reduce((s, p) => s + Calc.cronograma(st, p).linhas.reduce((a, l) => a + l.diasExatos * Calc.fatorReap((p.modulos[l.modulo.id] || {}).reap), 0), 0);
+  igual('exemplo: esforço dos projetos = dias × (1 − reaproveitado)', +L.filter(l => l.tipo === 'Etapa').reduce((s, l) => s + l.esforco, 0).toFixed(6), +esperado.toFixed(6));
 }
 
 console.log(`\n${ok} conferências certas, ${falhas} diferenças.`);

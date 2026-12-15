@@ -4,6 +4,14 @@ Tudo o que mudou no Capacity Calculator, versão por versão (do mais recente pa
 O mesmo conteúdo aparece na ferramenta em **Manual › Histórico de alterações** (`#/manual/historico`).
 Gerado por `node tools/gerar-changelog.js` a partir de `assets/js/manual.js` — edite lá, não aqui.
 
+## v1.2 — 15/12/2026 · Revisão do cálculo de FTE
+
+- **Correção:** Projeto que começaria antes do início do planejamento deixava parte do trabalho fora da conta. Agora os módulos são apertados até o fim de vigência e pedem mais pessoas (ou, se preferir, o trabalho de antes conta como já feito). _(Manual: Esforço, reaproveitamento e pessoas)_
+- **Correção:** O esforço usa os dias exatos de cada módulo. O "mínimo de 1 dia" do cronograma não cria mais trabalho, e o esforço do projeto fecha nos dias informados. _(Manual: Esforço, reaproveitamento e pessoas)_
+- **Novo:** Disponibilidade da equipe (%) para descontar férias, reuniões e afins. _(Manual: Capacity mensal)_
+- **Novo:** Indicador de pessoas a mais no pico (arredondado para cima) e aviso do esforço que não aparece no gráfico. _(Manual: Passo 5 · Capacity mensal)_
+- **Melhoria:** O cronograma avisa quais projetos começariam antes do início do planejamento. _(Manual: Passo 3 · Cronograma)_
+
 ## v1.1 — 15/12/2026 · FTE pelo esforço dos módulos e exemplo fictício
 
 - **Correção:** O FTE passa a sair do esforço de cada módulo (os dias da Tese), e não de horas por dia × período. Módulos com o mesmo período deixam de contar, cada um, como uma pessoa o tempo todo. _(Manual: Esforço, reaproveitamento e pessoas)_

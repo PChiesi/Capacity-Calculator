@@ -83,7 +83,7 @@
     const cap = Calc.capacity(st, linhas);
     const mesSerial = ym => serial(Calc.limitesMes(ym).ini);
     const head = [c('Métrica', 'head'), ...cap.meses.map(m => c(mesSerial(m.mes), 'mes'))];
-    const K = [[c('Capacity mensal — FTE necessário × equipe atual', 'title')], [c('Pessoas de cada linha × dias úteis da linha no mês ÷ dias úteis do mês. FTE = pessoas. FTE adicional = necessário − atual (nunca negativo).', 'sub')], [], head,
+    const K = [[c('Capacity mensal — FTE necessário × equipe atual', 'title')], [c(`Pessoas de cada linha × dias úteis da linha no mês ÷ dias úteis do mês ÷ disponibilidade da equipe (${Math.round(Calc.disponibilidade(cfg) * 100)}%). FTE = pessoas. FTE adicional = necessário − atual (nunca negativo).`, 'sub')], [], head,
       [c('FTE Necessário', 'soft'), ...cap.meses.map(m => c(m.necessario, 'fte'))],
       [c('FTE Atual', 'soft'), ...cap.meses.map(m => c(m.atual, 'fte'))],
       [c('FTE Adicional', 'soft'), ...cap.meses.map(m => c(m.adicional, m.adicional > 0 ? 'fteRed' : 'fte'))],

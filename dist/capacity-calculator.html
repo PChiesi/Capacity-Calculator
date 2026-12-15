@@ -1263,11 +1263,13 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
                  (I = ARRED(dias × %acumulado antes), J = ARRED(dias × %acumulado até ele),
                   dias úteis = J − I, ou no mínimo 1 em "Conta 1 dia inteiro"),
                  módulos em sequência, terminando no fim de vigência (DIATRABALHO.INTL)
-   Alocação .... esforço do módulo = dias do módulo no projeto × (1 − reaproveitamento), em pessoa-dias;
+   Alocação .... esforço do módulo = dias exatos do módulo no projeto × (1 − reaproveitamento), em pessoa-dias;
                  pessoas = esforço ÷ dias úteis do período (1 = uma pessoa o dia todo);
+                 projeto que começaria antes do planejamento: os módulos são apertados entre o início
+                 do planejamento e o fim de vigência (mais pessoas ao mesmo tempo);
                  demandas: pessoas = horas por dia ÷ carga diária
    Capacity .... pessoas (FTE) no mês = soma, em cada linha, de pessoas × dias úteis da linha no mês
-                 ÷ dias úteis do mês; adicional = máx(0, necessário − atual)
+                 ÷ dias úteis do mês ÷ disponibilidade da equipe; adicional = máx(0, necessário − atual)
 
    Datas são números de dia (dias desde 01/01/1970, UTC) para não sofrer com fuso horário.
    Funciona no navegador (window.Calc) e no Node (require) — os testes usam o Node.
@@ -1393,27 +1395,62 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   /** Reaproveitamento é a parte já pronta (0 a 1): o esforço que sobra é 1 − reaproveitamento */
   const fatorReap = r => { const v = Number(r) || 0; return Math.min(1, Math.max(0, 1 - v)); };
 
+  /** Primeiro dia do planejamento: a data escolhida ou o 1º dia do mês inicial da capacity */
+  function inicioPlanejamento(cfg) {
+    const d = toDay(cfg.inicioPlanejamento);
+    if (d != null) return d;
+    const m = /^(\d{4})-(\d{2})/.exec(cfg.mesInicio || '');
+    return m ? Math.round(Date.UTC(+m[1], +m[2] - 1, 1) / DAY) : null;
+  }
+
+  /** Janelas dos módulos de um projeto que começaria antes do planejamento, apertadas entre o início do
+      planejamento e o fim de vigência, na mesma ordem e na mesma proporção. null = não precisa apertar. */
+  function comprimir(cr, cal, limite) {
+    if (limite == null || cr.inicio == null || cr.inicio >= limite) return null;
+    const D = cr.fimUtil;
+    if (D < limite) return { passado: true };
+    const L0 = cal.workday(limite - 1, 1);
+    const W = cal.networkdays(L0, D);
+    const total = cr.diasCronograma;
+    if (W <= 0 || total <= 0) return { passado: true };
+    let acum = 0;
+    return {
+      passado: false, dias: W, fator: total / W,
+      janelas: cr.linhas.map(l => {
+        const a = acum; acum += l.diasUteis;
+        const s = Math.min(W - 1, Math.floor((a * W) / total + 1e-9));
+        const e = Math.max(s, Math.min(W - 1, Math.ceil((acum * W) / total - 1e-9) - 1));
+        return { ini: cal.workday(L0, s), fim: cal.workday(L0, e) };
+      }),
+    };
+  }
+
   /** Todas as linhas da alocação: um projeto × módulo por linha, mais as demandas.
       Cada linha tem esforço (pessoa-dias) e "pessoas": quantas pessoas trabalham nela por dia útil do período. */
   function alocacao(state) {
     const cfg = state.config || {};
     const cal = calendar(cfg.calendario || 'uteis', state.feriados);
+    const limite = cfg.antesDoInicio === 'ignorar' ? null : inicioPlanejamento(cfg);
     const linhas = [];
     (state.projetos || []).forEach(p => {
       const cr = cronograma(state, p);
-      cr.linhas.forEach(l => {
+      const cp = comprimir(cr, cal, limite);
+      cr.linhas.forEach((l, i) => {
         const modulo = l.modulo;
         const cfgMod = (p.modulos && p.modulos[modulo.id]) || {};
         const doCronograma = l.inicio != null;
-        const ini = doCronograma ? l.inicio : toDay(cfgMod.ini);
-        const fim = doCronograma ? l.fim : toDay(cfgMod.fim);
+        let ini = doCronograma ? l.inicio : toDay(cfgMod.ini);
+        let fim = doCronograma ? l.fim : toDay(cfgMod.fim);
+        let origem = doCronograma ? 'cronograma' : (ini != null && fim != null ? 'manual' : 'sem data');
+        if (cp && cp.passado) { ini = fim = null; origem = 'antes do planejamento'; }
+        else if (cp) { ini = cp.janelas[i].ini; fim = cp.janelas[i].fim; origem = 'apertado'; }
         const reap = Number(cfgMod.reap) || 0;
-        const esforco = l.diasUteis * fatorReap(reap);
+        // o esforço é o dia exato do módulo: o "mínimo de 1 dia" do cronograma só arruma a agenda, não cria trabalho
+        const esforco = l.diasExatos * fatorReap(reap);
         const H = ini != null && fim != null ? cal.networkdays(ini, fim) : 0;
         linhas.push({
-          tipo: 'Etapa', projeto: p, modulo, ini, fim, reap, diasModulo: l.diasUteis, esforco, diasUteis: H,
-          origem: doCronograma ? 'cronograma' : (ini != null && fim != null ? 'manual' : 'sem data'),
-          pessoas: H > 0 ? esforco / H : 0,
+          tipo: 'Etapa', projeto: p, modulo, ini, fim, reap, diasModulo: l.diasUteis, esforco, diasUteis: H, origem,
+          fatorAperto: cp && !cp.passado ? cp.fator : null, pessoas: H > 0 ? esforco / H : 0,
         });
       });
     });
@@ -1456,10 +1493,14 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     return diasMes > 0 ? (l.pessoas * cal.networkdays(a, b)) / diasMes : 0;
   }
 
+  /** Disponibilidade da equipe para o trabalho planejado (0 a 1): férias, reuniões e afins ficam de fora */
+  const disponibilidade = cfg => { const v = Number(cfg.disponibilidade); return v > 0 && v <= 1 ? v : 1; };
+
   function capacity(state, linhas) {
     const cfg = state.config || {};
     linhas = linhas || alocacao(state);
     const cal = calendar(cfg.calendario || 'uteis', state.feriados);
+    const disp = disponibilidade(cfg);
     const lista = meses(cfg);
     const padrao = Number(cfg.fteAtualPadrao);
     const porProjeto = new Map();
@@ -1467,7 +1508,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       const lim = limitesMes(ym);
       let total = 0;
       linhas.forEach(l => {
-        const v = fteNoMes(l, lim, cal);
+        const v = fteNoMes(l, lim, cal) / disp;
         if (!v) return;
         total += v;
         const key = l.tipo === 'Demanda' ? 'demanda:' + (l.demanda.nome || 'Demandas') : 'projeto:' + l.projeto.id;
@@ -1479,7 +1520,18 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       const atual = atualRaw != null && atualRaw !== '' ? Number(atualRaw) : (isNaN(padrao) ? 0 : padrao);
       return { mes: ym, necessario: total, atual, adicional: Math.max(0, total - atual) };
     });
-    return { meses: rows, porProjeto: [...porProjeto.values()] };
+    // Esforço que não aparece no gráfico: fora dos meses escolhidos, sem datas ou todo antes do planejamento
+    const ini = limitesMes(lista[0]).ini, fim = limitesMes(lista[lista.length - 1]).fim;
+    const fora = { antes: 0, depois: 0, semData: [], passado: [] };
+    linhas.forEach(l => {
+      if (l.tipo === 'Etapa' && l.origem === 'sem data' && l.esforco > 0 && !fora.semData.includes(l.projeto.nome)) fora.semData.push(l.projeto.nome);
+      if (l.tipo === 'Etapa' && l.origem === 'antes do planejamento' && !fora.passado.includes(l.projeto.nome)) fora.passado.push(l.projeto.nome);
+      if (l.ini == null || l.fim == null || !l.pessoas) return;
+      if (l.ini < ini) fora.antes += l.pessoas * cal.networkdays(l.ini, Math.min(l.fim, ini - 1));
+      if (l.fim > fim) fora.depois += l.pessoas * cal.networkdays(Math.max(l.ini, fim + 1), l.fim);
+    });
+    const picoAdicional = rows.reduce((m, r) => Math.max(m, r.adicional), 0);
+    return { meses: rows, porProjeto: [...porProjeto.values()], fora, disponibilidade: disp, contratar: Math.ceil(picoAdicional - 1e-9) };
   }
 
   /* ----- Feriados de SP (gerador) ----- */
@@ -1516,7 +1568,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
   const Calc = {
     toDay, toIso, weekday, calendar, round0, diasModulo, modulosDoProjeto, resumoModulos,
-    cronograma, alocacao, cargaDiaria, fatorReap, capacity, meses, limitesMes, fteNoMes, pascoa, feriadosSP,
+    cronograma, alocacao, cargaDiaria, fatorReap, inicioPlanejamento, comprimir, disponibilidade, capacity, meses, limitesMes, fteNoMes, pascoa, feriadosSP,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Calc;
   else root.Calc = Calc;
@@ -1588,6 +1640,9 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   const CONFIG_PADRAO = {
     calendario: 'uteis',          // 'feriados' | 'uteis' | 'corridos'  (Cronograma C3: Sim = feriados, Não = uteis)
     menorQue1: 'inteiro',         // 'inteiro' | 'divide'                 (Cronograma C4)
+    inicioPlanejamento: '',       // vazio = 1º dia do mês inicial da capacity
+    antesDoInicio: 'apertar',     // 'apertar' (até o fim de vigência) | 'ignorar' (já feito)
+    disponibilidade: 1,           // parte do tempo da equipe que vai para projetos e demandas
     cargaDiaria: 7.75,            // horas de um dia de trabalho (7:45): converte as horas das demandas em pessoas
     mesInicio: '',
     meses: 25,
@@ -2338,7 +2393,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     const cap = Calc.capacity(st, linhas);
     const mesSerial = ym => serial(Calc.limitesMes(ym).ini);
     const head = [c('Métrica', 'head'), ...cap.meses.map(m => c(mesSerial(m.mes), 'mes'))];
-    const K = [[c('Capacity mensal — FTE necessário × equipe atual', 'title')], [c('Pessoas de cada linha × dias úteis da linha no mês ÷ dias úteis do mês. FTE = pessoas. FTE adicional = necessário − atual (nunca negativo).', 'sub')], [], head,
+    const K = [[c('Capacity mensal — FTE necessário × equipe atual', 'title')], [c(`Pessoas de cada linha × dias úteis da linha no mês ÷ dias úteis do mês ÷ disponibilidade da equipe (${Math.round(Calc.disponibilidade(cfg) * 100)}%). FTE = pessoas. FTE adicional = necessário − atual (nunca negativo).`, 'sub')], [], head,
       [c('FTE Necessário', 'soft'), ...cap.meses.map(m => c(m.necessario, 'fte'))],
       [c('FTE Atual', 'soft'), ...cap.meses.map(m => c(m.atual, 'fte'))],
       [c('FTE Adicional', 'soft'), ...cap.meses.map(m => c(m.adicional, m.adicional > 0 ? 'fteRed' : 'fte'))],
@@ -2455,7 +2510,8 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     { id: 'capacity', grupo: 'passos', titulo: 'Passo 5 · Capacity mensal', html: `
       <ul>
         <li>Escolha o <b>primeiro mês</b>, a <b>quantidade de meses</b> e o <b>FTE atual</b> (a equipe de hoje). Para um mês diferente, mude direto na linha <b>FTE atual</b> da tabela (fica destacado); <b>Limpar ajustes por mês</b> desfaz.</li>
-        <li>Indicadores: pico de FTE necessário, maior FTE adicional, meses acima da equipe e média.</li>
+        <li><b>Disponibilidade da equipe</b> (%), <b>início do planejamento</b> (vazio = 1º dia do primeiro mês) e o que fazer com <b>projeto que começaria antes</b> dele: apertar até o fim de vigência ou considerar já feito.</li>
+        <li>Indicadores: pessoas a mais no pico, pico de FTE necessário, maior FTE adicional, meses acima da equipe e média.</li>
         <li>Gráfico <b>Equipe atual × adicional</b> (verde-claro = equipe atual, verde = o necessário que a equipe cobre, vermelho = o que falta, linha = FTE necessário) ou <b>Por projeto</b> (quanto cada projeto e demanda pesa em cada mês, com a equipe atual marcada).</li>
         <li>A tabela mês a mês traz FTE necessário, atual e adicional (e, no modo Por projeto, uma linha por projeto).</li>
       </ul>` },
@@ -2485,16 +2541,21 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       </ul>` },
     { id: 'calc-fte', grupo: 'calculo', titulo: 'Esforço, reaproveitamento e pessoas', html: `
       <ul>
-        <li><b>Esforço</b> do módulo (pessoa-dias) = dias do módulo no projeto × (100% − reaproveitado). Ex.: 10 dias com 40% reaproveitado = 6 pessoa-dias.</li>
+        <li><b>Esforço</b> do módulo (pessoa-dias) = dias <b>exatos</b> do módulo no projeto × (100% − reaproveitado). Ex.: 10 dias com 40% reaproveitado = 6 pessoa-dias. O "mínimo de 1 dia" do cronograma só arruma a agenda: um módulo de 0,3 dia continua com 0,3 pessoa-dia de trabalho, e o esforço do projeto fecha nos dias informados.</li>
         <li><b>Dias úteis do período</b> = dias de trabalho entre início e fim, contando os dois, pela mesma opção do cronograma (dias úteis, feriados ou corridos).</li>
         <li><b>Pessoas</b> = esforço ÷ dias úteis do período. Ex.: 6 pessoa-dias em 10 dias úteis = 0,6 pessoa.</li>
         <li><b>Demandas</b>: pessoas = horas por dia ÷ horas de um dia de trabalho (7:45), × (100% − reaproveitado).</li>
+        <li><b>Premissa do cronograma:</b> cada módulo é feito por 1 pessoa, um depois do outro, terminando no fim de vigência. Por isso um projeto de 120 dias começa cerca de 6 meses antes do fim.</li>
+        <li><b>Projeto que começaria antes do início do planejamento</b>: com <i>Apertar até o fim de vigência</i> (padrão), os módulos ficam na mesma ordem e proporção entre o início do planejamento e o fim de vigência, e cada um pede mais pessoas. Ex.: 20 dias de trabalho em 10 dias úteis = 2 pessoas. Com <i>Considerar já feito</i>, o trabalho de antes sai da conta.</li>
         <li>Por que mudou na versão 1.1: a planilha multiplicava <i>horas por dia × dias do período</i> em cada módulo. Quando os módulos de um projeto tinham o mesmo período (o projeto inteiro), cada um contava como uma pessoa o tempo todo. Um projeto com 14 módulos pedia 12 pessoas. Agora o esforço vem dos dias da Tese e não cresce com o tamanho do período.</li>
       </ul>` },
     { id: 'calc-capacity', grupo: 'calculo', titulo: 'Capacity mensal', html: `
       <ul>
         <li>Cada linha (módulo ou demanda) ocupa as suas <b>pessoas</b> em cada dia útil do período. No mês, ela pesa: pessoas × dias úteis dela dentro do mês ÷ dias úteis do mês.</li>
         <li>Ex.: um módulo de 1 pessoa que dura 10 dos 21 dias úteis de março pesa 0,48 FTE em março.</li>
+        <li><b>Disponibilidade da equipe</b> (padrão 100%): o necessário é dividido por ela. Com 80%, 4 pessoas de trabalho pedem 5 pessoas na equipe, porque ninguém fica 100% do tempo nos projetos (férias, reuniões).</li>
+        <li><b>Pessoas a mais no pico</b> = o maior FTE adicional arredondado para cima, porque não se contrata meia pessoa.</li>
+        <li>Um aviso mostra o esforço que não aparece no gráfico: antes do primeiro mês, depois do último, projeto sem datas ou que termina antes do planejamento.</li>
         <li><b>FTE necessário</b> do mês = soma de todas as linhas (projetos e demandas).</li>
         <li><b>FTE adicional</b> = FTE necessário − FTE atual, nunca menor que zero.</li>
       </ul>` },
@@ -2532,6 +2593,13 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
+    { versao: '1.2', data: '2026-12-15', titulo: 'Revisão do cálculo de FTE', itens: [
+      { tipo: 'correcao', secao: 'calc-fte', texto: 'Projeto que começaria antes do início do planejamento deixava parte do trabalho fora da conta. Agora os módulos são apertados até o fim de vigência e pedem mais pessoas (ou, se preferir, o trabalho de antes conta como já feito).' },
+      { tipo: 'correcao', secao: 'calc-fte', texto: 'O esforço usa os dias exatos de cada módulo. O "mínimo de 1 dia" do cronograma não cria mais trabalho, e o esforço do projeto fecha nos dias informados.' },
+      { tipo: 'novo', secao: 'calc-capacity', texto: 'Disponibilidade da equipe (%) para descontar férias, reuniões e afins.' },
+      { tipo: 'novo', secao: 'capacity', texto: 'Indicador de pessoas a mais no pico (arredondado para cima) e aviso do esforço que não aparece no gráfico.' },
+      { tipo: 'melhoria', secao: 'cronograma', texto: 'O cronograma avisa quais projetos começariam antes do início do planejamento.' },
+    ] },
     { versao: '1.1', data: '2026-12-15', titulo: 'FTE pelo esforço dos módulos e exemplo fictício', itens: [
       { tipo: 'correcao', secao: 'calc-fte', texto: 'O FTE passa a sair do esforço de cada módulo (os dias da Tese), e não de horas por dia × período. Módulos com o mesmo período deixam de contar, cada um, como uma pessoa o tempo todo.' },
       { tipo: 'correcao', secao: 'calc-capacity', texto: 'A capacity mensal distribui as pessoas pelos dias úteis de cada mês (antes, pelos dias corridos e por uma carga fixa de 22 dias).' },
@@ -2868,6 +2936,8 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     return `${cabecalho('cronograma', 'Cronograma calculado', 'Todo o planejamento sai daqui: cada módulo ocupa os seus dias, em sequência, e o último termina no fim de vigência. Mude as opções e veja o cronograma se refazer na hora.',
       `<button class="btn" data-act="print">${icon('print')}Imprimir</button><button class="btn" data-act="excel">${icon('download')}Excel</button>`)}
       ${opcoesCalculo()}
+      ${(() => { const a = projetosAntes(st); if (!a.length) return ''; const ap = st.config.antesDoInicio !== 'ignorar';
+        return dica(`<b>${a.length === 1 ? '1 projeto começaria' : a.length + ' projetos começariam'} antes do início do planejamento (${fmtD(Calc.inicioPlanejamento(st.config))}):</b> ${a.map(c => `${esc(c.projeto.nome)} (${fmtD(c.inicio)})`).join(', ')}. ${ap ? 'Na alocação e na capacity, os módulos deles são <b>apertados</b> até o fim de vigência, com mais pessoas ao mesmo tempo.' : 'Na capacity, o trabalho de antes é considerado <b>já feito</b>.'} Mude isso no <a href="#/capacity">passo 5</a>.`, 'warn'); })()}
       <div class="kpis mt-3">${stat('Projetos no cronograma', `${ok.length}<small>/${crs.length}</small>`, crs.length - ok.length ? `${crs.length - ok.length} sem fim de vigência ou dias` : 'todos calculados')}
         ${stat('Primeiro início', fmtD(ini), ini != null ? 'o projeto que começa antes' : '')}
         ${stat('Último fim', fmtD(fim), fim != null ? 'o fim de vigência mais distante' : '')}
@@ -2895,11 +2965,13 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       const esf = ls.reduce((s, l) => s + l.esforco, 0);
       const datas = ls.filter(l => l.ini != null);
       const periodo = datas.length ? `${fmtD(Math.min(...datas.map(l => l.ini)))} → ${fmtD(Math.max(...datas.map(l => l.fim)))}` : 'sem datas';
-      const origem = ls.some(l => l.origem === 'cronograma') ? '<span class="badge badge-success">datas do cronograma</span>' : ls.some(l => l.origem === 'manual') ? '<span class="badge badge-info">datas digitadas</span>' : '<span class="badge badge-warning">sem datas</span>';
+      const origem = ls.some(l => l.origem === 'apertado') ? `<span class="badge badge-warning" data-tip="Começaria antes do início do planejamento: os módulos foram apertados até o fim de vigência">apertado × ${num(ls[0].fatorAperto, 1)}</span>`
+        : ls.some(l => l.origem === 'antes do planejamento') ? '<span class="badge badge-danger">todo antes do planejamento</span>'
+        : ls.some(l => l.origem === 'cronograma') ? '<span class="badge badge-success">datas do cronograma</span>' : ls.some(l => l.origem === 'manual') ? '<span class="badge badge-info">datas digitadas</span>' : '<span class="badge badge-warning">sem datas</span>';
       const maxP = Math.max(0, ...ls.map(l => l.pessoas));
       const rows = ls.map(l => {
         const m = l.modulo, k = `${p.id}-${m.id}`;
-        const datasCel = l.origem === 'cronograma'
+        const datasCel = l.origem === 'cronograma' || l.origem === 'apertado' || l.origem === 'antes do planejamento'
           ? `<td class="c">${fmtD(l.ini)}</td><td class="c">${fmtD(l.fim)}</td>`
           : `<td class="c"><input type="date" class="input input-sm date-in" data-act="al-ini" data-p="${p.id}" data-m="${m.id}" data-k="ai-${k}" value="${Calc.toIso(l.ini)}" aria-label="Início"></td><td class="c"><input type="date" class="input input-sm date-in" data-act="al-fim" data-p="${p.id}" data-m="${m.id}" data-k="af-${k}" value="${Calc.toIso(l.fim)}" aria-label="Fim"></td>`;
         return `<tr><td><i class="sw" style="background:${Charts.corModulo(st, m.id)}"></i>${esc(m.nome)}</td>${datasCel}
@@ -2927,7 +2999,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
         <div class="opt"><span class="opt-l">${icon('clock')}Horas de um dia de trabalho</span><input class="input input-sm hora-in" data-act="cfg-carga" data-k="cfg-carga" value="${fmtHoras(cfg.cargaDiaria)}" aria-label="Carga horária diária"></div>
         <div class="opt"><span class="opt-l">Esforço total dos projetos</span><b class="opt-v">${num(total, 1)} pessoa-dias</b></div>
       </div>
-      ${dica(`<b>Esforço</b> = dias do módulo no projeto × (100% − reaproveitado). <b>Pessoas</b> = esforço ÷ dias úteis do período. Com as datas do cronograma os dois números são iguais, então cada módulo ocupa <b>1 pessoa</b> enquanto dura, e os módulos de um projeto vêm um depois do outro. <b>Reaproveitado</b> é a parte que já existe em outro projeto: 40% reaproveitado = o módulo pede 60% do esforço. Os dias úteis seguem a opção do cronograma (passo 3).`)}
+      ${dica(`<b>Esforço</b> = dias exatos do módulo no projeto × (100% − reaproveitado). <b>Pessoas</b> = esforço ÷ dias úteis do período. Com as datas do cronograma, cada módulo ocupa cerca de <b>1 pessoa</b> enquanto dura, e os módulos de um projeto vêm um depois do outro. Projeto que começaria antes do início do planejamento é <b>apertado</b> até o fim de vigência e pede mais pessoas. <b>Reaproveitado</b> é a parte que já existe em outro projeto: 40% reaproveitado = o módulo pede 60% do esforço. Os dias úteis seguem a opção do cronograma (passo 3).`)}
       <div class="row between mt-4 mb-2"><h2 class="sec-t m0">Projetos <small class="muted">${num(total, 1)} pessoa-dias no total</small></h2><span class="row gap-1"><button class="btn btn-sm btn-ghost" data-act="det-all" data-v="1">Abrir todos</button><button class="btn btn-sm btn-ghost" data-act="det-all" data-v="0">Fechar todos</button></span></div>
       <div class="col gap-2">${blocos || `<div class="card"><div class="empty">${icon('users')}<b>Nenhum projeto</b><span>Cadastre no <a href="#/projetos">passo 2</a>.</span></div></div>`}</div>
       <div class="card mt-4"><div class="card-head"><h3>Demandas do dia a dia</h3><button class="btn btn-sm btn-primary" data-act="dm-add">${icon('plus')}Nova demanda</button></div>
@@ -2959,9 +3031,13 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
         <div class="opt"><span class="opt-l">${icon('calendar')}Primeiro mês</span><input type="month" class="input input-sm" data-act="cfg-mes" data-k="cfg-mes" value="${cfg.mesInicio}" aria-label="Primeiro mês"></div>
         <div class="opt"><span class="opt-l">Quantidade de meses</span><input type="number" class="input input-sm num-in" min="1" max="120" data-act="cfg-meses" data-k="cfg-meses" value="${cfg.meses}" aria-label="Quantidade de meses"></div>
         <div class="opt"><span class="opt-l">${icon('users')}FTE atual (todos os meses)</span><input type="number" class="input input-sm num-in" min="0" step="0.5" data-act="cfg-fte" data-k="cfg-fte" value="${cfg.fteAtualPadrao}" aria-label="FTE atual padrão"></div>
+        <div class="opt"><span class="opt-l" data-tip="Parte do tempo da equipe que sobra para os projetos e demandas, tirando férias, reuniões e afins">Disponibilidade da equipe</span><span class="pct-in"><input type="number" class="input input-sm num-in" min="10" max="100" step="5" data-act="cfg-disp" data-k="cfg-disp" value="${Math.round(cap.disponibilidade * 100)}" aria-label="Disponibilidade da equipe"><i>%</i></span></div>
         <div class="opt grow r"><button class="btn btn-sm btn-ghost" data-act="fte-limpar" ${Object.keys(st.fteAtual).length ? '' : 'disabled'} data-tip="Volta todos os meses para o FTE atual padrão">${icon('refresh')}Limpar ajustes por mês</button></div>
       </div>
+      ${opcoesPlanejamento()}
+      ${avisoFora(cap)}
       <div class="kpis mt-3">
+        ${stat('Pessoas a mais no pico', int(cap.contratar), cap.contratar ? 'arredondado para cima: pessoas inteiras' : 'a equipe dá conta', cap.contratar ? 'red' : 'green')}
         ${stat('Pico de FTE necessário', pico && pico.necessario ? num(pico.necessario, 1) : '—', pico && pico.necessario ? Charts.mesCurto(pico.mes) : '')}
         ${stat('Maior FTE adicional', add && add.adicional ? num(add.adicional, 1) : '0', add && add.adicional ? Charts.mesCurto(add.mes) : 'a equipe dá conta', add && add.adicional ? 'red' : 'green')}
         ${stat('Meses acima da equipe', `${acima.length}<small>/${M.length}</small>`, acima.length ? `${Charts.mesCurto(acima[0].mes)} a ${Charts.mesCurto(acima[acima.length - 1].mes)}` : '')}
@@ -2976,6 +3052,34 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
           <tr><td class="strong">FTE adicional</td>${M.map(m => `<td class="c ${m.adicional > 0 ? 'red strong' : 'muted'}">${num(m.adicional, 1)}</td>`).join('')}</tr>
         </tbody></table></div></div>
       ${navPassos('capacity')}`;
+  }
+
+  /** Início do planejamento e o que fazer com projeto que começaria antes dele (passos 3 e 5) */
+  function opcoesPlanejamento() {
+    const cfg = S().config;
+    const lim = Calc.inicioPlanejamento(cfg);
+    const ap = cfg.antesDoInicio !== 'ignorar';
+    return `<div class="card card-pad opts mt-3">
+      <div class="opt"><span class="opt-l">${icon('play')}Início do planejamento</span><input type="date" class="input input-sm date-in" data-act="cfg-iniplan" data-k="cfg-iniplan" value="${cfg.inicioPlanejamento || ''}" aria-label="Início do planejamento">${cfg.inicioPlanejamento ? '' : `<small class="muted">vazio = ${fmtD(lim)} (1º mês da capacity)</small>`}</div>
+      <div class="opt"><span class="opt-l">Projeto que começaria antes disso</span><div class="segmented" role="group">
+        <button class="${ap ? 'on' : ''}" data-act="cfg-antes" data-v="apertar" data-tip="O trabalho ainda não foi feito: os módulos são apertados entre o início do planejamento e o fim de vigência, com mais pessoas ao mesmo tempo">Apertar até o fim de vigência</button>
+        <button class="${ap ? '' : 'on'}" data-act="cfg-antes" data-v="ignorar" data-tip="O trabalho de antes já foi feito: só conta o que cai a partir do primeiro mês">Considerar já feito</button></div></div>
+    </div>`;
+  }
+  /** Projetos que começariam antes do planejamento */
+  function projetosAntes(st) {
+    const lim = Calc.inicioPlanejamento(st.config);
+    if (lim == null) return [];
+    return st.projetos.map(p => Calc.cronograma(st, p)).filter(c => c.inicio != null && c.inicio < lim);
+  }
+  /** Esforço que não entra no gráfico */
+  function avisoFora(cap) {
+    const f = cap.fora, itens = [];
+    if (f.antes > 0.05) itens.push(`<b>${num(f.antes, 1)} pessoa-dias</b> caem antes do primeiro mês e não aparecem no gráfico.`);
+    if (f.depois > 0.05) itens.push(`<b>${num(f.depois, 1)} pessoa-dias</b> caem depois do último mês: aumente a quantidade de meses.`);
+    if (f.semData.length) itens.push(`Sem fim de vigência nem datas digitadas, fora da conta: <b>${f.semData.map(esc).join(', ')}</b>.`);
+    if (f.passado.length) itens.push(`Terminam antes do início do planejamento, fora da conta: <b>${f.passado.map(esc).join(', ')}</b>.`);
+    return itens.length ? dica(`<b>Nem todo o esforço está no gráfico.</b><ul class="plain-list">${itens.map(x => `<li>${x}</li>`).join('')}</ul>`, 'warn') : '';
   }
 
   /* ======================= Feriados ======================= */
@@ -3026,6 +3130,8 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
         <div class="card card-pad"><h3>Opções de cálculo</h3><dl class="cfg-list">
           <dt>Cronograma considera</dt><dd>${{ feriados: 'dias úteis + feriados', uteis: 'só dias úteis (feriados contam)', corridos: 'dias corridos' }[cfg.calendario]} · <a href="#/cronograma">mudar</a></dd>
           <dt>Módulo com menos de 1 dia</dt><dd>${cfg.menorQue1 === 'divide' ? 'divide o dia' : 'conta 1 dia inteiro'} · <a href="#/cronograma">mudar</a></dd>
+          <dt>Início do planejamento</dt><dd>${fmtD(Calc.inicioPlanejamento(cfg))} · projeto que começaria antes: ${cfg.antesDoInicio === 'ignorar' ? 'considerado já feito' : 'apertado até o fim de vigência'} · <a href="#/capacity">mudar</a></dd>
+          <dt>Disponibilidade da equipe</dt><dd>${Math.round(Calc.disponibilidade(cfg) * 100)}% · <a href="#/capacity">mudar</a></dd>
           <dt>Dia de trabalho</dt><dd>${fmtHoras(cfg.cargaDiaria)} (converte as horas das demandas em pessoas) · <a href="#/alocacao">mudar</a></dd>
           <dt>Período da capacity</dt><dd>${cfg.meses} meses a partir de ${Charts.mesCurto(cfg.mesInicio)} · FTE atual ${num(cfg.fteAtualPadrao, 1)} · <a href="#/capacity">mudar</a></dd></dl>
 </div>
@@ -3116,6 +3222,8 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     'cfg-carga': e => { const h = lerHoras(e.target.value); if (!h) { UI.toast('Carga diária inválida (ex.: 7:45)', 'error'); return render(); } Store.set(s => { s.config.cargaDiaria = h; }); },
     'cfg-mes': e => { if (!e.target.value) return render(); Store.set(s => { s.config.mesInicio = e.target.value; }); },
     'cfg-meses': e => { const n = lerNum(e.target.value); if (!n) return render(); Store.set(s => { s.config.meses = Math.max(1, Math.min(120, Math.round(n))); }); },
+    'cfg-disp': e => { const n = lerNum(e.target.value); Store.set(s => { s.config.disponibilidade = n ? Math.min(1, Math.max(0.1, n / 100)) : 1; }); },
+    'cfg-iniplan': e => Store.set(s => { s.config.inicioPlanejamento = e.target.value || ''; }),
     'cfg-fte': e => Store.set(s => { s.config.fteAtualPadrao = lerNum(e.target.value) || 0; }),
     'fte-mes': (e, d) => Store.set(s => { const v = lerNum(e.target.value); if (v === '' || v === s.config.fteAtualPadrao) delete s.fteAtual[d.mes]; else s.fteAtual[d.mes] = v; }),
     'fer-nome': (e, d) => Store.set(s => { s.nomesFeriados[d.d] = e.target.value.trim(); if (!s.nomesFeriados[d.d]) delete s.nomesFeriados[d.d]; }),
@@ -3132,6 +3240,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     'proj-dup': d => Store.set(s => { const p = proj(d.id), i = s.projetos.indexOf(p); const c = Store.clone(p); c.id = Store.uid('p'); c.nome = p.nome + ' (cópia)'; c.cor = Store.proximaCor(); s.projetos.splice(i + 1, 0, c); }),
     'proj-del': async d => { const p = proj(d.id); if (await UI.confirm({ title: `Excluir o projeto “${p.nome}”?`, message: 'Some do cronograma, da alocação e da capacity.', confirmText: 'Excluir', danger: true })) Store.set(s => { s.projetos = s.projetos.filter(x => x.id !== d.id); }); },
     'proj-mods': d => modalModulosProjeto(d.id),
+    'cfg-antes': d => Store.set(s => { s.config.antesDoInicio = d.v; }),
     'cfg-cal': d => Store.set(s => { s.config.calendario = d.v; }),
     'cfg-meio': d => Store.set(s => { s.config.menorQue1 = d.v; }),
     'det-all': d => { document.querySelectorAll('details[data-det]').forEach(el => { el.open = d.v === '1'; if (el.open) aberto.add(el.dataset.det); else aberto.delete(el.dataset.det); }); },

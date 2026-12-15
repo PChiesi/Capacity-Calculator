@@ -84,7 +84,8 @@
     { id: 'capacity', grupo: 'passos', titulo: 'Passo 5 · Capacity mensal', html: `
       <ul>
         <li>Escolha o <b>primeiro mês</b>, a <b>quantidade de meses</b> e o <b>FTE atual</b> (a equipe de hoje). Para um mês diferente, mude direto na linha <b>FTE atual</b> da tabela (fica destacado); <b>Limpar ajustes por mês</b> desfaz.</li>
-        <li>Indicadores: pico de FTE necessário, maior FTE adicional, meses acima da equipe e média.</li>
+        <li><b>Disponibilidade da equipe</b> (%), <b>início do planejamento</b> (vazio = 1º dia do primeiro mês) e o que fazer com <b>projeto que começaria antes</b> dele: apertar até o fim de vigência ou considerar já feito.</li>
+        <li>Indicadores: pessoas a mais no pico, pico de FTE necessário, maior FTE adicional, meses acima da equipe e média.</li>
         <li>Gráfico <b>Equipe atual × adicional</b> (verde-claro = equipe atual, verde = o necessário que a equipe cobre, vermelho = o que falta, linha = FTE necessário) ou <b>Por projeto</b> (quanto cada projeto e demanda pesa em cada mês, com a equipe atual marcada).</li>
         <li>A tabela mês a mês traz FTE necessário, atual e adicional (e, no modo Por projeto, uma linha por projeto).</li>
       </ul>` },
@@ -114,16 +115,21 @@
       </ul>` },
     { id: 'calc-fte', grupo: 'calculo', titulo: 'Esforço, reaproveitamento e pessoas', html: `
       <ul>
-        <li><b>Esforço</b> do módulo (pessoa-dias) = dias do módulo no projeto × (100% − reaproveitado). Ex.: 10 dias com 40% reaproveitado = 6 pessoa-dias.</li>
+        <li><b>Esforço</b> do módulo (pessoa-dias) = dias <b>exatos</b> do módulo no projeto × (100% − reaproveitado). Ex.: 10 dias com 40% reaproveitado = 6 pessoa-dias. O "mínimo de 1 dia" do cronograma só arruma a agenda: um módulo de 0,3 dia continua com 0,3 pessoa-dia de trabalho, e o esforço do projeto fecha nos dias informados.</li>
         <li><b>Dias úteis do período</b> = dias de trabalho entre início e fim, contando os dois, pela mesma opção do cronograma (dias úteis, feriados ou corridos).</li>
         <li><b>Pessoas</b> = esforço ÷ dias úteis do período. Ex.: 6 pessoa-dias em 10 dias úteis = 0,6 pessoa.</li>
         <li><b>Demandas</b>: pessoas = horas por dia ÷ horas de um dia de trabalho (7:45), × (100% − reaproveitado).</li>
+        <li><b>Premissa do cronograma:</b> cada módulo é feito por 1 pessoa, um depois do outro, terminando no fim de vigência. Por isso um projeto de 120 dias começa cerca de 6 meses antes do fim.</li>
+        <li><b>Projeto que começaria antes do início do planejamento</b>: com <i>Apertar até o fim de vigência</i> (padrão), os módulos ficam na mesma ordem e proporção entre o início do planejamento e o fim de vigência, e cada um pede mais pessoas. Ex.: 20 dias de trabalho em 10 dias úteis = 2 pessoas. Com <i>Considerar já feito</i>, o trabalho de antes sai da conta.</li>
         <li>Por que mudou na versão 1.1: a planilha multiplicava <i>horas por dia × dias do período</i> em cada módulo. Quando os módulos de um projeto tinham o mesmo período (o projeto inteiro), cada um contava como uma pessoa o tempo todo. Um projeto com 14 módulos pedia 12 pessoas. Agora o esforço vem dos dias da Tese e não cresce com o tamanho do período.</li>
       </ul>` },
     { id: 'calc-capacity', grupo: 'calculo', titulo: 'Capacity mensal', html: `
       <ul>
         <li>Cada linha (módulo ou demanda) ocupa as suas <b>pessoas</b> em cada dia útil do período. No mês, ela pesa: pessoas × dias úteis dela dentro do mês ÷ dias úteis do mês.</li>
         <li>Ex.: um módulo de 1 pessoa que dura 10 dos 21 dias úteis de março pesa 0,48 FTE em março.</li>
+        <li><b>Disponibilidade da equipe</b> (padrão 100%): o necessário é dividido por ela. Com 80%, 4 pessoas de trabalho pedem 5 pessoas na equipe, porque ninguém fica 100% do tempo nos projetos (férias, reuniões).</li>
+        <li><b>Pessoas a mais no pico</b> = o maior FTE adicional arredondado para cima, porque não se contrata meia pessoa.</li>
+        <li>Um aviso mostra o esforço que não aparece no gráfico: antes do primeiro mês, depois do último, projeto sem datas ou que termina antes do planejamento.</li>
         <li><b>FTE necessário</b> do mês = soma de todas as linhas (projetos e demandas).</li>
         <li><b>FTE adicional</b> = FTE necessário − FTE atual, nunca menor que zero.</li>
       </ul>` },
@@ -161,6 +167,13 @@
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
+    { versao: '1.2', data: '2026-12-15', titulo: 'Revisão do cálculo de FTE', itens: [
+      { tipo: 'correcao', secao: 'calc-fte', texto: 'Projeto que começaria antes do início do planejamento deixava parte do trabalho fora da conta. Agora os módulos são apertados até o fim de vigência e pedem mais pessoas (ou, se preferir, o trabalho de antes conta como já feito).' },
+      { tipo: 'correcao', secao: 'calc-fte', texto: 'O esforço usa os dias exatos de cada módulo. O "mínimo de 1 dia" do cronograma não cria mais trabalho, e o esforço do projeto fecha nos dias informados.' },
+      { tipo: 'novo', secao: 'calc-capacity', texto: 'Disponibilidade da equipe (%) para descontar férias, reuniões e afins.' },
+      { tipo: 'novo', secao: 'capacity', texto: 'Indicador de pessoas a mais no pico (arredondado para cima) e aviso do esforço que não aparece no gráfico.' },
+      { tipo: 'melhoria', secao: 'cronograma', texto: 'O cronograma avisa quais projetos começariam antes do início do planejamento.' },
+    ] },
     { versao: '1.1', data: '2026-12-15', titulo: 'FTE pelo esforço dos módulos e exemplo fictício', itens: [
       { tipo: 'correcao', secao: 'calc-fte', texto: 'O FTE passa a sair do esforço de cada módulo (os dias da Tese), e não de horas por dia × período. Módulos com o mesmo período deixam de contar, cada um, como uma pessoa o tempo todo.' },
       { tipo: 'correcao', secao: 'calc-capacity', texto: 'A capacity mensal distribui as pessoas pelos dias úteis de cada mês (antes, pelos dias corridos e por uma carga fixa de 22 dias).' },
