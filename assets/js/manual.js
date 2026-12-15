@@ -37,6 +37,7 @@
         <li><b>Barra do topo:</b> onde você está, <b>Exportar Excel</b>, <b>Manual</b> e <b>Baixar para usar offline</b>.</li>
         <li><b>Em cada passo:</b> a trilha dos 5 passos no alto (com ✓ no que já está pronto) e, no fim da página, os botões para o passo anterior e o próximo.</li>
         <li>No celular, a barra lateral fica recolhida: toque no ícone de menu no topo.</li>
+        <li><b>Digitando nos campos:</b> o valor vale quando você sai do campo (Tab, clique fora) ou aperta Enter. Datas: digite só os números (15032027 vira 15/03/2027) ou cole em qualquer formato comum (15/03/2027, 15.03.2027, 2027-03-15, 5/3/27). O ícone de calendário abre o seletor de datas. Números aceitam vírgula (2,5). Um valor que não é data ou número é recusado com aviso, e o campo volta ao valor anterior.</li>
       </ul>` },
     { id: 'primeiros-passos', grupo: 'inicio', titulo: 'Primeiros passos', html: `
       <ol>
@@ -167,6 +168,11 @@
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
+    { versao: '1.3', data: '2026-12-15', titulo: 'Campos mais fáceis de digitar e colar', itens: [
+      { tipo: 'correcao', secao: 'onde-fica', texto: 'Campos de data aceitam digitar e colar: dd/mm/aaaa com as barras automáticas, e também 15.03.2027, 2027-03-15, 5/3/27 ou 15032027. O calendário continua no ícone ao lado.' },
+      { tipo: 'correcao', secao: 'onde-fica', texto: 'A tela não se redesenha mais no meio da digitação. Tab e clique logo depois de editar levam ao campo ou botão certo.' },
+      { tipo: 'melhoria', secao: 'onde-fica', texto: 'Números aceitam vírgula e o símbolo %. Valor inválido é recusado com aviso, sem apagar o que estava no campo.' },
+    ] },
     { versao: '1.2', data: '2026-12-15', titulo: 'Revisão do cálculo de FTE', itens: [
       { tipo: 'correcao', secao: 'calc-fte', texto: 'Projeto que começaria antes do início do planejamento deixava parte do trabalho fora da conta. Agora os módulos são apertados até o fim de vigência e pedem mais pessoas (ou, se preferir, o trabalho de antes conta como já feito).' },
       { tipo: 'correcao', secao: 'calc-fte', texto: 'O esforço usa os dias exatos de cada módulo. O "mínimo de 1 dia" do cronograma não cria mais trabalho, e o esforço do projeto fecha nos dias informados.' },

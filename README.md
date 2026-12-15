@@ -61,7 +61,7 @@ tools/                      arquivo único (build-single.py) e CHANGELOG (gerar-
 
 1. Acrescente a versão no início de `HISTORICO` em `assets/js/manual.js` e atualize o texto do Manual.
 2. `node tools/gerar-changelog.js` e `python3 tools/build-single.py`.
-3. `node tests/testar-calculo.js` (e, com a planilha, `node tests/testar-importacao.js caminho/da/planilha.xlsx`).
+3. `node tests/testar-calculo.js`; com um servidor local em `http://localhost:8765`, `node tests/digitacao.js` e `node tests/navegador.js` (e, com a planilha, `node tests/testar-importacao.js caminho/da/planilha.xlsx`).
 
 ## Licença
 

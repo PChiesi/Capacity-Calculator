@@ -31,6 +31,16 @@
 .num-in { width: 90px; text-align: center; }
 .hora-in { width: 82px; text-align: center; font-variant-numeric: tabular-nums; }
 .date-in { width: 150px; }
+.date-wrap { position: relative; display: inline-flex; align-items: center; vertical-align: middle; }
+.date-wrap .date-in, .date-wrap .mes-in { padding-right: 32px; font-variant-numeric: tabular-nums; }
+.date-wrap .date-in { width: 140px; }
+.date-wrap .mes-in { width: 118px; }
+.date-wrap .input-sm.date-in { width: 128px; }
+.date-pick { position: absolute; right: 3px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); cursor: pointer; }
+.date-pick:hover { background: color-mix(in srgb, var(--brand-600) 10%, transparent); color: var(--brand-600); }
+.date-pick svg { width: 15px; height: 15px; }
+.date-native { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+@media print { .date-pick { display: none; } }
 .date-in.falta { border-color: var(--amber); background: color-mix(in srgb, var(--amber) 8%, var(--surface)); }
 .color-in { width: 30px; height: 30px; padding: 0; border: 1px solid var(--border); border-radius: 8px; background: none; cursor: pointer; }
 .color-in::-webkit-color-swatch-wrapper { padding: 3px; } .color-in::-webkit-color-swatch { border: 0; border-radius: 5px; }

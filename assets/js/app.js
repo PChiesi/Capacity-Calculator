@@ -35,7 +35,58 @@
   }
   /** Percentual digitado (0 a 100) → fração de 0 a 1 */
   const lerPct = v => { const n = lerNum(v); return n === '' ? 0 : Math.min(1, Math.max(0, n / 100)); };
-  const lerNum = v => { const s = String(v ?? '').trim().replace(',', '.'); if (s === '') return ''; const n = Number(s); return isNaN(n) ? '' : n; };
+  const lerNum = v => { const s = String(v ?? '').trim().replace(/\s|%/g, '').replace(',', '.'); if (s === '') return ''; const n = Number(s); return isNaN(n) ? '' : n; };
+  /** Confere um número digitado; se não for número, avisa e devolve o valor anterior ao campo */
+  function numeroOk(e) {
+    const t = String(e.target.value || '').trim();
+    if (t && lerNum(t) === '') { UI.toast(`"${t}" não é um número`, 'error'); agendarRender(); return false; }
+    return true;
+  }
+
+  /* ----- Datas digitadas: dd/mm/aaaa (também aceita colar d/m/aa, aaaa-mm-dd, ddmmaaaa, com - ou .) ----- */
+  const p2 = n => String(n).padStart(2, '0');
+  function dataValida(y, m, d) {
+    if (y < 100) y += 2000;
+    if (y < 1900 || y > 2200 || m < 1 || m > 12 || d < 1) return null;
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    return dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d ? `${y}-${p2(m)}-${p2(d)}` : null;
+  }
+  /** Texto → 'AAAA-MM-DD'; '' se vazio; null se não for uma data */
+  function lerData(v) {
+    const s = String(v ?? '').trim().replace(/\s+\d{1,2}:\d{2}(:\d{2})?$/, '');
+    if (!s) return '';
+    let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(s);
+    if (m) return dataValida(+m[1], +m[2], +m[3]);
+    m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})$/.exec(s);
+    if (m) return dataValida(+m[3], +m[2], +m[1]);
+    m = /^(\d{2})(\d{2})(\d{4}|\d{2})$/.exec(s);
+    if (m) return dataValida(+m[3], +m[2], +m[1]);
+    return null;
+  }
+  const MESES_TXT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  /** Texto → 'AAAA-MM'; '' se vazio; null se não for um mês */
+  function lerMes(v) {
+    const s = String(v ?? '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    if (!s) return '';
+    let m = /^(\d{4})[-/.](\d{1,2})$/.exec(s), y, mm;
+    if (m) { y = +m[1]; mm = +m[2]; }
+    else if ((m = /^(\d{1,2})[-/.](\d{2}|\d{4})$/.exec(s)) || (m = /^(\d{2})(\d{4})$/.exec(s))) { mm = +m[1]; y = +m[2]; }
+    else if ((m = /^([a-z]{3})[a-z]*[-/. ]*(\d{2}|\d{4})$/.exec(s)) && MESES_TXT.includes(m[1])) { mm = MESES_TXT.indexOf(m[1]) + 1; y = +m[2]; }
+    else return null;
+    if (y < 100) y += 2000;
+    return y >= 1900 && y <= 2200 && mm >= 1 && mm <= 12 ? `${y}-${p2(mm)}` : null;
+  }
+  const isoParaBr = iso => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
+  const mesParaBr = ym => (ym ? `${ym.slice(5, 7)}/${ym.slice(0, 4)}` : '');
+  /** Campo de data que aceita digitar e colar; o botão abre o calendário do navegador */
+  const campoData = (iso, attrs, cls = '') => `<span class="date-wrap"><input type="text" inputmode="numeric" autocomplete="off" spellcheck="false" class="input date-in ${cls}" placeholder="dd/mm/aaaa" maxlength="30" data-date ${attrs} value="${isoParaBr(iso || '')}"><button type="button" class="date-pick" tabindex="-1" data-pick data-tip="Escolher no calendário" aria-label="Escolher no calendário">${icon('calendar')}</button><input type="date" class="date-native" tabindex="-1" aria-hidden="true" value="${iso || ''}"></span>`;
+  const campoMes = (ym, attrs, cls = '') => `<span class="date-wrap"><input type="text" inputmode="numeric" autocomplete="off" spellcheck="false" class="input mes-in ${cls}" placeholder="mm/aaaa" maxlength="12" data-mes ${attrs} value="${mesParaBr(ym || '')}"><button type="button" class="date-pick" tabindex="-1" data-pick data-tip="Escolher no calendário" aria-label="Escolher no calendário">${icon('calendar')}</button><input type="month" class="date-native" tabindex="-1" aria-hidden="true" value="${ym || ''}"></span>`;
+  /** Lê a data de um campo; se não der, avisa e devolve o valor anterior ao campo. undefined = inválida */
+  function dataDoCampo(e) {
+    const v = lerData(e.target.value);
+    if (v === null) { UI.toast(`"${e.target.value.trim()}" não é uma data. Use dd/mm/aaaa.`, 'error'); agendarRender(); return undefined; }
+    return v;
+  }
 
   /* ======================= Passos ======================= */
   const PASSOS = [
@@ -143,7 +194,7 @@
       const m = x.modulo;
       const itens = m.itens.map(it => `<div class="item-row">
           <input class="input input-sm" data-act="item-nome" data-mod="${m.id}" data-item="${it.id}" data-k="in-${it.id}" value="${esc(it.nome)}" placeholder="Item de especificação" aria-label="Item de especificação">
-          <input class="input input-sm num-in" type="number" min="0" step="0.5" data-act="item-dias" data-mod="${m.id}" data-item="${it.id}" data-k="id-${it.id}" value="${it.dias === '' ? '' : it.dias}" aria-label="Dias úteis do item">
+          <input class="input input-sm num-in" type="text" inputmode="decimal" autocomplete="off" min="0" step="0.5" data-act="item-dias" data-mod="${m.id}" data-item="${it.id}" data-k="id-${it.id}" value="${it.dias === '' ? '' : it.dias}" aria-label="Dias úteis do item">
           <button class="btn btn-ghost btn-icon btn-sm" data-act="item-del" data-mod="${m.id}" data-item="${it.id}" data-tip="Tirar este item">${icon('x')}</button></div>`).join('');
       return `<tr class="${x.ativo ? '' : 'off'}">
         <td class="ord"><span class="ord-n">${i + 1}</span><span class="ord-b"><button class="btn btn-ghost btn-icon btn-xs" data-act="mod-up" data-id="${m.id}" ${i === 0 ? 'disabled' : ''} data-tip="Subir (o cronograma segue esta ordem)">${icon('arrowUp')}</button><button class="btn btn-ghost btn-icon btn-xs" data-act="mod-down" data-id="${m.id}" ${i === res.modulos.length - 1 ? 'disabled' : ''} data-tip="Descer">${icon('arrowDown')}</button></span></td>
@@ -183,8 +234,8 @@
       return `<tr>
         <td><input type="color" class="color-in" data-act="proj-cor" data-id="${p.id}" value="${p.cor}" aria-label="Cor do projeto" data-tip="Cor do projeto nos gráficos"></td>
         <td><input class="input input-strong" data-act="proj-nome" data-id="${p.id}" data-k="pn-${p.id}" value="${esc(p.nome)}" aria-label="Nome do projeto"></td>
-        <td><input class="input num-in" type="number" min="0" step="1" data-act="proj-dias" data-id="${p.id}" data-k="pd-${p.id}" value="${p.dias === '' ? '' : p.dias}" aria-label="Dias úteis do projeto"></td>
-        <td><input class="input date-in ${p.fim ? '' : 'falta'}" type="date" data-act="proj-fim" data-id="${p.id}" data-k="pf-${p.id}" value="${p.fim}" aria-label="Fim de vigência"></td>
+        <td><input class="input num-in" type="text" inputmode="decimal" autocomplete="off" min="0" step="1" data-act="proj-dias" data-id="${p.id}" data-k="pd-${p.id}" value="${p.dias === '' ? '' : p.dias}" aria-label="Dias úteis do projeto"></td>
+        <td>${campoData(p.fim, `data-act="proj-fim" data-id="${p.id}" data-k="pf-${p.id}" aria-label="Fim de vigência"`, p.fim ? '' : 'falta')}</td>
         <td><button class="btn btn-sm" data-act="proj-mods" data-id="${p.id}" data-tip="Escolher os módulos deste projeto">${icon('puzzle')}${usados} de ${nMod}</button></td>
         <td>${prev}</td>
         <td class="c"><span class="row gap-0"><button class="btn btn-ghost btn-icon btn-sm" data-act="proj-dup" data-id="${p.id}" data-tip="Duplicar">${icon('copy')}</button><button class="btn btn-ghost btn-icon btn-sm" data-act="proj-del" data-id="${p.id}" data-tip="Excluir projeto">${icon('trash')}</button></span></td></tr>`;
@@ -280,7 +331,7 @@
     const linhas = Calc.alocacao(st);
     const etapas = linhas.filter(l => l.tipo === 'Etapa');
     const total = etapas.reduce((s, l) => s + l.esforco, 0);
-    const pctIn = (v, attrs, rot) => `<span class="pct-in"><input class="input input-sm num-in" type="number" min="0" max="100" step="5" ${attrs} value="${v ? +(v * 100).toFixed(2) : ''}" placeholder="0" aria-label="${rot}"><i>%</i></span>`;
+    const pctIn = (v, attrs, rot) => `<span class="pct-in"><input class="input input-sm num-in" type="text" inputmode="decimal" autocomplete="off" min="0" max="100" step="5" ${attrs} value="${v ? +(v * 100).toFixed(2) : ''}" placeholder="0" aria-label="${rot}"><i>%</i></span>`;
     const blocos = st.projetos.map(p => {
       const ls = etapas.filter(l => l.projeto === p);
       if (!ls.length) return '';
@@ -296,7 +347,7 @@
         const m = l.modulo, k = `${p.id}-${m.id}`;
         const datasCel = l.origem === 'cronograma' || l.origem === 'apertado' || l.origem === 'antes do planejamento'
           ? `<td class="c">${fmtD(l.ini)}</td><td class="c">${fmtD(l.fim)}</td>`
-          : `<td class="c"><input type="date" class="input input-sm date-in" data-act="al-ini" data-p="${p.id}" data-m="${m.id}" data-k="ai-${k}" value="${Calc.toIso(l.ini)}" aria-label="Início"></td><td class="c"><input type="date" class="input input-sm date-in" data-act="al-fim" data-p="${p.id}" data-m="${m.id}" data-k="af-${k}" value="${Calc.toIso(l.fim)}" aria-label="Fim"></td>`;
+          : `<td class="c">${campoData(Calc.toIso(l.ini), `data-act="al-ini" data-p="${p.id}" data-m="${m.id}" data-k="ai-${k}" aria-label="Início"`, 'input-sm')}</td><td class="c">${campoData(Calc.toIso(l.fim), `data-act="al-fim" data-p="${p.id}" data-m="${m.id}" data-k="af-${k}" aria-label="Fim"`, 'input-sm')}</td>`;
         return `<tr><td><i class="sw" style="background:${Charts.corModulo(st, m.id)}"></i>${esc(m.nome)}</td>${datasCel}
           <td class="c">${l.diasModulo}</td>
           <td class="c">${pctIn(l.reap, `data-act="al-reap" data-p="${p.id}" data-m="${m.id}" data-k="ar-${k}"`, 'Reaproveitamento')}</td>
@@ -304,15 +355,15 @@
       }).join('');
       return `<details class="card det" data-det="${id}" ${aberto.has(id) ? 'open' : ''}><summary><span class="pdot" style="background:${p.cor}"></span><b>${esc(p.nome)}</b><span class="muted">${periodo}</span>${origem}<span class="sum-fte">${num(esf, 1)} pessoa-dias${maxP ? ` · até ${num(maxP, 1)} ${maxP < 1.05 && maxP > 0.95 ? 'pessoa' : 'pessoas'}` : ''}</span>${icon('chevronDown', 'chev')}</summary>
         <div class="apply-all"><span>Aplicar a todos os módulos deste projeto:</span>
-          <span class="pct-in"><input class="input input-sm num-in" type="number" min="0" max="100" step="5" placeholder="0" data-apply-r="${p.id}" aria-label="Reaproveitamento para todos"><i>%</i></span><button class="btn btn-sm" data-act="al-apply-r" data-p="${p.id}">Reaproveitamento</button></div>
+          <span class="pct-in"><input class="input input-sm num-in" type="text" inputmode="decimal" autocomplete="off" min="0" max="100" step="5" placeholder="0" data-apply-r="${p.id}" aria-label="Reaproveitamento para todos"><i>%</i></span><button class="btn btn-sm" data-act="al-apply-r" data-p="${p.id}">Reaproveitamento</button></div>
         <div class="table-wrap"><table class="table table-sm t-al"><thead><tr><th>Módulo</th><th class="c">Início</th><th class="c">Fim</th><th class="c">Dias do módulo</th><th class="c">Reaproveitado</th><th class="c">Esforço (pessoa-dias)</th><th class="c">Dias úteis do período</th><th class="c">Pessoas</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
     }).join('');
     const dem = linhas.filter(l => l.tipo === 'Demanda');
     const demRows = dem.map(l => { const d = l.demanda; return `<tr>
       <td><input class="input input-sm" data-act="dm-nome" data-id="${d.id}" data-k="dn-${d.id}" value="${esc(d.nome)}" placeholder="Ex.: Sustentação" aria-label="Nome da demanda"></td>
       <td><input class="input input-sm" data-act="dm-jornada" data-id="${d.id}" data-k="dj-${d.id}" value="${esc(d.jornada)}" placeholder="Jornada" aria-label="Jornada"></td>
-      <td class="c"><input type="date" class="input input-sm date-in" data-act="dm-inicio" data-id="${d.id}" data-k="di-${d.id}" value="${d.inicio}" aria-label="Início"></td>
-      <td class="c"><input type="date" class="input input-sm date-in" data-act="dm-fim" data-id="${d.id}" data-k="df-${d.id}" value="${d.fim}" aria-label="Fim"></td>
+      <td class="c">${campoData(d.inicio, `data-act="dm-inicio" data-id="${d.id}" data-k="di-${d.id}" aria-label="Início"`, 'input-sm')}</td>
+      <td class="c">${campoData(d.fim, `data-act="dm-fim" data-id="${d.id}" data-k="df-${d.id}" aria-label="Fim"`, 'input-sm')}</td>
       <td class="c"><input class="input input-sm hora-in" data-act="dm-horas" data-id="${d.id}" data-k="dh-${d.id}" value="${fmtHoras(d.horas)}" placeholder="h:mm" aria-label="Horas por dia"></td>
       <td class="c">${pctIn(d.reap, `data-act="dm-reap" data-id="${d.id}" data-k="dr-${d.id}"`, 'Reaproveitamento')}</td>
       <td class="c">${l.diasUteis || '—'}</td><td class="c strong">${l.diasUteis ? num(l.pessoas, 2) : '—'}</td><td class="c"><button class="btn btn-ghost btn-icon btn-sm" data-act="dm-del" data-id="${d.id}" data-tip="Excluir demanda">${icon('trash')}</button></td></tr>`; }).join('');
@@ -351,10 +402,10 @@
     return `${cabecalho('capacity', 'Capacity mensal', 'Em cada mês, soma as pessoas de todos os módulos e demandas ativos, pelos dias úteis em que cada um cai no mês, e compara com a equipe atual (FTE 4 = 4 pessoas). O que passa da equipe é o FTE adicional.',
       `<button class="btn" data-act="print">${icon('print')}Imprimir</button><button class="btn" data-act="excel">${icon('download')}Excel</button>`)}
       <div class="card card-pad opts">
-        <div class="opt"><span class="opt-l">${icon('calendar')}Primeiro mês</span><input type="month" class="input input-sm" data-act="cfg-mes" data-k="cfg-mes" value="${cfg.mesInicio}" aria-label="Primeiro mês"></div>
-        <div class="opt"><span class="opt-l">Quantidade de meses</span><input type="number" class="input input-sm num-in" min="1" max="120" data-act="cfg-meses" data-k="cfg-meses" value="${cfg.meses}" aria-label="Quantidade de meses"></div>
-        <div class="opt"><span class="opt-l">${icon('users')}FTE atual (todos os meses)</span><input type="number" class="input input-sm num-in" min="0" step="0.5" data-act="cfg-fte" data-k="cfg-fte" value="${cfg.fteAtualPadrao}" aria-label="FTE atual padrão"></div>
-        <div class="opt"><span class="opt-l" data-tip="Parte do tempo da equipe que sobra para os projetos e demandas, tirando férias, reuniões e afins">Disponibilidade da equipe</span><span class="pct-in"><input type="number" class="input input-sm num-in" min="10" max="100" step="5" data-act="cfg-disp" data-k="cfg-disp" value="${Math.round(cap.disponibilidade * 100)}" aria-label="Disponibilidade da equipe"><i>%</i></span></div>
+        <div class="opt"><span class="opt-l">${icon('calendar')}Primeiro mês</span>${campoMes(cfg.mesInicio, `data-act="cfg-mes" data-k="cfg-mes" aria-label="Primeiro mês"`, 'input-sm')}</div>
+        <div class="opt"><span class="opt-l">Quantidade de meses</span><input type="text" inputmode="decimal" autocomplete="off" class="input input-sm num-in" min="1" max="120" data-act="cfg-meses" data-k="cfg-meses" value="${cfg.meses}" aria-label="Quantidade de meses"></div>
+        <div class="opt"><span class="opt-l">${icon('users')}FTE atual (todos os meses)</span><input type="text" inputmode="decimal" autocomplete="off" class="input input-sm num-in" min="0" step="0.5" data-act="cfg-fte" data-k="cfg-fte" value="${cfg.fteAtualPadrao}" aria-label="FTE atual padrão"></div>
+        <div class="opt"><span class="opt-l" data-tip="Parte do tempo da equipe que sobra para os projetos e demandas, tirando férias, reuniões e afins">Disponibilidade da equipe</span><span class="pct-in"><input type="text" inputmode="decimal" autocomplete="off" class="input input-sm num-in" min="10" max="100" step="5" data-act="cfg-disp" data-k="cfg-disp" value="${Math.round(cap.disponibilidade * 100)}" aria-label="Disponibilidade da equipe"><i>%</i></span></div>
         <div class="opt grow r"><button class="btn btn-sm btn-ghost" data-act="fte-limpar" ${Object.keys(st.fteAtual).length ? '' : 'disabled'} data-tip="Volta todos os meses para o FTE atual padrão">${icon('refresh')}Limpar ajustes por mês</button></div>
       </div>
       ${opcoesPlanejamento()}
@@ -371,7 +422,7 @@
         <div class="table-wrap"><table class="table table-sm t-cap"><thead><tr><th>Métrica</th>${th}</tr></thead><tbody>
           <tr><td class="strong">FTE necessário</td>${M.map(m => `<td class="c strong">${num(m.necessario, 1)}</td>`).join('')}</tr>
           ${linhaProj}
-          <tr><td class="strong">FTE atual</td>${M.map(m => `<td class="c"><input class="input input-xs ${st.fteAtual[m.mes] != null ? 'mexido' : ''}" type="number" min="0" step="0.5" data-act="fte-mes" data-mes="${m.mes}" data-k="fm-${m.mes}" value="${m.atual}" aria-label="FTE atual em ${Charts.mesCurto(m.mes)}"></td>`).join('')}</tr>
+          <tr><td class="strong">FTE atual</td>${M.map(m => `<td class="c"><input class="input input-xs ${st.fteAtual[m.mes] != null ? 'mexido' : ''}" type="text" inputmode="decimal" autocomplete="off" min="0" step="0.5" data-act="fte-mes" data-mes="${m.mes}" data-k="fm-${m.mes}" value="${m.atual}" aria-label="FTE atual em ${Charts.mesCurto(m.mes)}"></td>`).join('')}</tr>
           <tr><td class="strong">FTE adicional</td>${M.map(m => `<td class="c ${m.adicional > 0 ? 'red strong' : 'muted'}">${num(m.adicional, 1)}</td>`).join('')}</tr>
         </tbody></table></div></div>
       ${navPassos('capacity')}`;
@@ -383,7 +434,7 @@
     const lim = Calc.inicioPlanejamento(cfg);
     const ap = cfg.antesDoInicio !== 'ignorar';
     return `<div class="card card-pad opts mt-3">
-      <div class="opt"><span class="opt-l">${icon('play')}Início do planejamento</span><input type="date" class="input input-sm date-in" data-act="cfg-iniplan" data-k="cfg-iniplan" value="${cfg.inicioPlanejamento || ''}" aria-label="Início do planejamento">${cfg.inicioPlanejamento ? '' : `<small class="muted">vazio = ${fmtD(lim)} (1º mês da capacity)</small>`}</div>
+      <div class="opt"><span class="opt-l">${icon('play')}Início do planejamento</span>${campoData(cfg.inicioPlanejamento, `data-act="cfg-iniplan" data-k="cfg-iniplan" aria-label="Início do planejamento"`, 'input-sm')}${cfg.inicioPlanejamento ? '' : `<small class="muted">vazio = ${fmtD(lim)} (1º mês da capacity)</small>`}</div>
       <div class="opt"><span class="opt-l">Projeto que começaria antes disso</span><div class="segmented" role="group">
         <button class="${ap ? 'on' : ''}" data-act="cfg-antes" data-v="apertar" data-tip="O trabalho ainda não foi feito: os módulos são apertados entre o início do planejamento e o fim de vigência, com mais pessoas ao mesmo tempo">Apertar até o fim de vigência</button>
         <button class="${ap ? '' : 'on'}" data-act="cfg-antes" data-v="ignorar" data-tip="O trabalho de antes já foi feito: só conta o que cai a partir do primeiro mês">Considerar já feito</button></div></div>
@@ -424,9 +475,9 @@
         <div class="card"><div class="card-head"><h3>${st.feriados.length} feriados</h3><button class="btn btn-sm btn-ghost" data-act="fer-limpar" ${st.feriados.length ? '' : 'disabled'}>${icon('trash')}Tirar todos</button></div>
           <div class="table-wrap"><table class="table table-sm"><thead><tr><th class="c">Data</th><th>Dia da semana</th><th>Nome</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="4" class="c muted">Nenhum feriado.</td></tr>'}</tbody></table></div></div>
         <aside class="col gap-3">
-          <div class="card card-pad"><h3>Adicionar um feriado</h3><div class="field mt-2"><label class="label">Data</label><input type="date" class="input" id="fer-data"></div><div class="field"><label class="label">Nome</label><input class="input" id="fer-nomenovo" placeholder="Ex.: Ponte de Natal"></div><button class="btn btn-primary mt-3" data-act="fer-add">${icon('plus')}Adicionar</button></div>
+          <div class="card card-pad"><h3>Adicionar um feriado</h3><div class="field mt-2"><label class="label">Data</label>${campoData('', `id="fer-data" data-k="fer-data" aria-label="Data do feriado"`)}</div><div class="field"><label class="label">Nome</label><input class="input" id="fer-nomenovo" placeholder="Ex.: Ponte de Natal"></div><button class="btn btn-primary mt-3" data-act="fer-add">${icon('plus')}Adicionar</button></div>
           <div class="card card-pad"><h3>Gerar feriados de São Paulo</h3><p class="hint mt-1">Nacionais, do estado e da cidade de São Paulo, com Carnaval, Sexta-feira Santa e Corpus Christi calculados pela Páscoa.</p>
-            <div class="row gap-1 mt-2"><input type="number" class="input num-in" id="fer-ano1" value="${anos[0] || ano}" aria-label="Do ano"><span class="muted">até</span><input type="number" class="input num-in" id="fer-ano2" value="${anos[anos.length - 1] || ano + 2}" aria-label="Até o ano"></div>
+            <div class="row gap-1 mt-2"><input type="text" inputmode="decimal" autocomplete="off" class="input num-in" id="fer-ano1" value="${anos[0] || ano}" aria-label="Do ano"><span class="muted">até</span><input type="text" inputmode="decimal" autocomplete="off" class="input num-in" id="fer-ano2" value="${anos[anos.length - 1] || ano + 2}" aria-label="Até o ano"></div>
             <button class="btn mt-3" data-act="fer-gerar">${icon('sparkles')}Gerar e somar à lista</button></div>
           ${difs.length ? dica(`<b>Conferência com o calendário calculado:</b><ul class="small-list">${difs.map(x => `<li><b>${x.ano}:</b> ${x.falta.length ? `faltam ${x.falta.map(f => `${fmtIso(f.data)} (${esc(f.nome)})`).join(', ')}` : ''}${x.falta.length && x.sobra.length ? '; ' : ''}${x.sobra.length ? `não batem: ${x.sobra.map(fmtIso).join(', ')}` : ''}</li>`).join('')}</ul><button class="btn btn-sm mt-2" data-act="fer-corrigir">${icon('check')}Trocar pela lista calculada desses anos</button>`, 'warn') : ''}
         </aside></div>`;
@@ -490,6 +541,11 @@
     return { base: base || '', sub: sub || '', q: new URLSearchParams(qs || '') };
   }
   let ultimaRota = null;
+  /* O redesenho depois de uma alteração espera o foco chegar ao próximo campo (Tab ou clique),
+     para não devolver o cursor ao campo antigo nem engolir o clique. */
+  let pendente = false, apertando = false;
+  function agendarRender() { if (pendente) return; pendente = true; setTimeout(() => { if (!apertando) desenharAgora(); }, 0); }
+  function desenharAgora() { pendente = false; render(); }
   function render() {
     const r = rota();
     const R = ROTAS[r.base] || ROTAS[''];
@@ -498,6 +554,9 @@
     // guarda o foco e a rolagem para redesenhar sem pular
     const ae = document.activeElement;
     const foco = ae && ae.dataset && ae.dataset.k;
+    // sem data-k (botões etc.): guarda a posição entre os elementos que recebem foco
+    const FOCAVEIS = 'input:not([tabindex="-1"]),button:not([tabindex="-1"]),select,textarea,a[href],summary';
+    const idxFoco = !foco && ae && ae !== document.body && $('#view').contains(ae) ? [...$('#view').querySelectorAll(FOCAVEIS)].indexOf(ae) : -1;
     const sel = foco && typeof ae.selectionStart === 'number' ? [ae.selectionStart, ae.selectionEnd] : null;
     const y = window.scrollY;
     $('#view').innerHTML = R.v(r.sub, r.q);
@@ -508,6 +567,7 @@
     else {
       window.scrollTo(0, y);
       if (foco) { const el = document.querySelector(`[data-k="${CSS.escape(foco)}"]`); if (el) { el.focus({ preventScroll: true }); if (sel) try { el.setSelectionRange(sel[0], sel[1]); } catch (e) { /* inputs sem seleção */ } } }
+      else if (idxFoco >= 0) { const el = $('#view').querySelectorAll(FOCAVEIS)[idxFoco]; if (el) el.focus({ preventScroll: true }); }
     }
     Manual.marcarVisto && r.base === 'manual' && Manual.marcarVisto();
     atualizarSelo();
@@ -528,27 +588,27 @@
     'mod-nome': (e, d) => Store.set(() => { Store.modulo(d.id).nome = e.target.value.trim() || 'Módulo'; }),
     'mod-ativo': (e, d) => Store.set(() => { Store.modulo(d.id).ativo = e.target.checked; }),
     'item-nome': (e, d) => Store.set(() => { Store.modulo(d.mod).itens.find(i => i.id === d.item).nome = e.target.value; }),
-    'item-dias': (e, d) => Store.set(() => { Store.modulo(d.mod).itens.find(i => i.id === d.item).dias = lerNum(e.target.value); }),
+    'item-dias': (e, d) => numeroOk(e) && Store.set(() => { Store.modulo(d.mod).itens.find(i => i.id === d.item).dias = lerNum(e.target.value); }),
     'proj-nome': (e, d) => Store.set(() => { proj(d.id).nome = e.target.value.trim() || 'Projeto'; }),
-    'proj-dias': (e, d) => Store.set(() => { proj(d.id).dias = lerNum(e.target.value); }),
-    'proj-fim': (e, d) => Store.set(() => { proj(d.id).fim = e.target.value || ''; }),
+    'proj-dias': (e, d) => numeroOk(e) && Store.set(() => { proj(d.id).dias = lerNum(e.target.value); }),
+    'proj-fim': (e, d) => { const v = dataDoCampo(e); if (v !== undefined) Store.set(() => { proj(d.id).fim = v; }); },
     'proj-cor': (e, d) => Store.set(() => { proj(d.id).cor = e.target.value; }),
-    'al-ini': (e, d) => Store.set(() => { modCfg(proj(d.p), d.m).ini = e.target.value || ''; }),
-    'al-fim': (e, d) => Store.set(() => { modCfg(proj(d.p), d.m).fim = e.target.value || ''; }),
-    'al-reap': (e, d) => Store.set(() => { modCfg(proj(d.p), d.m).reap = lerPct(e.target.value); }),
+    'al-ini': (e, d) => { const v = dataDoCampo(e); if (v !== undefined) Store.set(() => { modCfg(proj(d.p), d.m).ini = v; }); },
+    'al-fim': (e, d) => { const v = dataDoCampo(e); if (v !== undefined) Store.set(() => { modCfg(proj(d.p), d.m).fim = v; }); },
+    'al-reap': (e, d) => numeroOk(e) && Store.set(() => { modCfg(proj(d.p), d.m).reap = lerPct(e.target.value); }),
     'dm-nome': (e, d) => Store.set(s => { s.demandas.find(x => x.id === d.id).nome = e.target.value; }),
     'dm-jornada': (e, d) => Store.set(s => { s.demandas.find(x => x.id === d.id).jornada = e.target.value; }),
-    'dm-inicio': (e, d) => Store.set(s => { s.demandas.find(x => x.id === d.id).inicio = e.target.value || ''; }),
-    'dm-fim': (e, d) => Store.set(s => { s.demandas.find(x => x.id === d.id).fim = e.target.value || ''; }),
-    'dm-horas': (e, d) => { const h = lerHoras(e.target.value); if (h == null && e.target.value.trim()) { UI.toast('Use horas no formato h:mm', 'error'); return render(); } Store.set(s => { s.demandas.find(x => x.id === d.id).horas = h || 0; }); },
-    'dm-reap': (e, d) => Store.set(s => { s.demandas.find(x => x.id === d.id).reap = lerPct(e.target.value); }),
-    'cfg-carga': e => { const h = lerHoras(e.target.value); if (!h) { UI.toast('Carga diária inválida (ex.: 7:45)', 'error'); return render(); } Store.set(s => { s.config.cargaDiaria = h; }); },
-    'cfg-mes': e => { if (!e.target.value) return render(); Store.set(s => { s.config.mesInicio = e.target.value; }); },
-    'cfg-meses': e => { const n = lerNum(e.target.value); if (!n) return render(); Store.set(s => { s.config.meses = Math.max(1, Math.min(120, Math.round(n))); }); },
-    'cfg-disp': e => { const n = lerNum(e.target.value); Store.set(s => { s.config.disponibilidade = n ? Math.min(1, Math.max(0.1, n / 100)) : 1; }); },
-    'cfg-iniplan': e => Store.set(s => { s.config.inicioPlanejamento = e.target.value || ''; }),
-    'cfg-fte': e => Store.set(s => { s.config.fteAtualPadrao = lerNum(e.target.value) || 0; }),
-    'fte-mes': (e, d) => Store.set(s => { const v = lerNum(e.target.value); if (v === '' || v === s.config.fteAtualPadrao) delete s.fteAtual[d.mes]; else s.fteAtual[d.mes] = v; }),
+    'dm-inicio': (e, d) => { const v = dataDoCampo(e); if (v !== undefined) Store.set(s => { s.demandas.find(x => x.id === d.id).inicio = v; }); },
+    'dm-fim': (e, d) => { const v = dataDoCampo(e); if (v !== undefined) Store.set(s => { s.demandas.find(x => x.id === d.id).fim = v; }); },
+    'dm-horas': (e, d) => { const h = lerHoras(e.target.value); if (h == null && e.target.value.trim()) { UI.toast('Use horas no formato h:mm', 'error'); return agendarRender(); } Store.set(s => { s.demandas.find(x => x.id === d.id).horas = h || 0; }); },
+    'dm-reap': (e, d) => numeroOk(e) && Store.set(s => { s.demandas.find(x => x.id === d.id).reap = lerPct(e.target.value); }),
+    'cfg-carga': e => { const h = lerHoras(e.target.value); if (!h) { UI.toast('Carga diária inválida (ex.: 7:45)', 'error'); return agendarRender(); } Store.set(s => { s.config.cargaDiaria = h; }); },
+    'cfg-mes': e => { const v = lerMes(e.target.value); if (!v) { if (v === null) UI.toast(`"${e.target.value.trim()}" não é um mês. Use mm/aaaa.`, 'error'); return agendarRender(); } Store.set(s => { s.config.mesInicio = v; }); },
+    'cfg-meses': e => { if (!numeroOk(e)) return; const n = lerNum(e.target.value); if (!n) return agendarRender(); Store.set(s => { s.config.meses = Math.max(1, Math.min(120, Math.round(n))); }); },
+    'cfg-disp': e => { if (!numeroOk(e)) return; const n = lerNum(e.target.value); Store.set(s => { s.config.disponibilidade = n ? Math.min(1, Math.max(0.1, n / 100)) : 1; }); },
+    'cfg-iniplan': e => { const v = dataDoCampo(e); if (v !== undefined) Store.set(s => { s.config.inicioPlanejamento = v; }); },
+    'cfg-fte': e => numeroOk(e) && Store.set(s => { s.config.fteAtualPadrao = lerNum(e.target.value) || 0; }),
+    'fte-mes': (e, d) => numeroOk(e) && Store.set(s => { const v = lerNum(e.target.value); if (v === '' || v === s.config.fteAtualPadrao) delete s.fteAtual[d.mes]; else s.fteAtual[d.mes] = v; }),
     'fer-nome': (e, d) => Store.set(s => { s.nomesFeriados[d.d] = e.target.value.trim(); if (!s.nomesFeriados[d.d]) delete s.nomesFeriados[d.d]; }),
   };
 
@@ -572,7 +632,7 @@
     'dm-del': d => Store.set(s => { s.demandas = s.demandas.filter(x => x.id !== d.id); }),
     'cap-modo': d => { modoCap = d.v; render(); },
     'fte-limpar': () => Store.set(s => { s.fteAtual = {}; }),
-    'fer-add': () => { const v = $('#fer-data').value, n = $('#fer-nomenovo').value.trim(); if (!v) return UI.toast('Escolha a data', 'error'); Store.set(s => { if (!s.feriados.includes(v)) s.feriados.push(v); s.feriados.sort(); if (n) s.nomesFeriados[v] = n; }); UI.toast('Feriado adicionado'); },
+    'fer-add': () => { const v = lerData($('#fer-data').value); if (v === null) return UI.toast('Data inválida. Use dd/mm/aaaa.', 'error'); const n = $('#fer-nomenovo').value.trim(); if (!v) return UI.toast('Escolha a data', 'error'); Store.set(s => { if (!s.feriados.includes(v)) s.feriados.push(v); s.feriados.sort(); if (n) s.nomesFeriados[v] = n; }); UI.toast('Feriado adicionado'); },
     'fer-del': d => Store.set(s => { s.feriados = s.feriados.filter(x => x !== d.d); delete s.nomesFeriados[d.d]; }),
     'fer-limpar': async () => { if (await UI.confirm({ title: 'Tirar todos os feriados?', confirmText: 'Tirar todos', danger: true })) Store.set(s => { s.feriados = []; s.nomesFeriados = {}; }); },
     'fer-gerar': () => {
@@ -651,8 +711,39 @@
   /* ======================= Início ======================= */
   function init() {
     Store.init();
-    Store.on(render);
+    Store.on(agendarRender);
     const view = $('#view');
+    // Enquanto o mouse está apertado, o redesenho espera: assim o clique cai no botão ou campo certo
+    document.addEventListener('pointerdown', () => { apertando = true; }, true);
+    const soltar = () => setTimeout(() => { apertando = false; if (pendente) desenharAgora(); }, 0);
+    document.addEventListener('pointerup', soltar, true);
+    document.addEventListener('pointercancel', soltar, true);
+    // Datas: barras automáticas ao digitar (15 → 15/, 15/03 → 15/03/)
+    view.addEventListener('input', e => {
+      const t = e.target;
+      if (!t.matches || !(t.matches('[data-date]') || t.matches('[data-mes]')) || e.inputType !== 'insertText') return;
+      let v = t.value;
+      if (/\/\/$/.test(v)) { t.value = v = v.slice(0, -1); return; } // a pessoa digitou a barra que o sistema já tinha posto
+      if (t.matches('[data-date]') && (/^\d{2}$/.test(v) || /^\d{2}\/\d{2}$/.test(v))) t.value = v + '/';
+      if (t.matches('[data-mes]') && /^\d{2}$/.test(v)) t.value = v + '/';
+    });
+    // Botão do calendário: abre o seletor do navegador e copia a data escolhida para o campo de texto
+    document.addEventListener('click', e => {
+      const b = e.target.closest('[data-pick]');
+      if (!b) return;
+      const wrap = b.closest('.date-wrap'), txt = wrap.querySelector('[data-date],[data-mes]'), nat = wrap.querySelector('.date-native');
+      const atual = txt.matches('[data-mes]') ? lerMes(txt.value) : lerData(txt.value);
+      if (atual) nat.value = atual;
+      try { nat.showPicker(); } catch (err) { nat.focus(); nat.click(); }
+    });
+    document.addEventListener('change', e => {
+      const nat = e.target;
+      if (!nat.classList || !nat.classList.contains('date-native')) return;
+      e.stopPropagation();
+      const txt = nat.closest('.date-wrap').querySelector('[data-date],[data-mes]');
+      txt.value = txt.matches('[data-mes]') ? mesParaBr(nat.value) : isoParaBr(nat.value);
+      txt.dispatchEvent(new Event('change', { bubbles: true }));
+    }, true);
     view.addEventListener('change', e => {
       const t = e.target.closest('[data-act]');
       if (!t || !ON_CHANGE[t.dataset.act]) return;

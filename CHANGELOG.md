@@ -4,6 +4,12 @@ Tudo o que mudou no Capacity Calculator, versão por versão (do mais recente pa
 O mesmo conteúdo aparece na ferramenta em **Manual › Histórico de alterações** (`#/manual/historico`).
 Gerado por `node tools/gerar-changelog.js` a partir de `assets/js/manual.js` — edite lá, não aqui.
 
+## v1.3 — 15/12/2026 · Campos mais fáceis de digitar e colar
+
+- **Correção:** Campos de data aceitam digitar e colar: dd/mm/aaaa com as barras automáticas, e também 15.03.2027, 2027-03-15, 5/3/27 ou 15032027. O calendário continua no ícone ao lado. _(Manual: Onde fica cada coisa)_
+- **Correção:** A tela não se redesenha mais no meio da digitação. Tab e clique logo depois de editar levam ao campo ou botão certo. _(Manual: Onde fica cada coisa)_
+- **Melhoria:** Números aceitam vírgula e o símbolo %. Valor inválido é recusado com aviso, sem apagar o que estava no campo. _(Manual: Onde fica cada coisa)_
+
 ## v1.2 — 15/12/2026 · Revisão do cálculo de FTE
 
 - **Correção:** Projeto que começaria antes do início do planejamento deixava parte do trabalho fora da conta. Agora os módulos são apertados até o fim de vigência e pedem mais pessoas (ou, se preferir, o trabalho de antes conta como já feito). _(Manual: Esforço, reaproveitamento e pessoas)_
