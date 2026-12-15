@@ -1,0 +1,19 @@
+name: Conferir o cálculo
+
+# O site é publicado pelo GitHub Pages direto da branch main; aqui só roda a conferência do cálculo.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir o cálculo
+        run: node tests/testar-calculo.js
