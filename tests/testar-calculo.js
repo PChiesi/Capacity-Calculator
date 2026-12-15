@@ -1,0 +1,125 @@
+#!/usr/bin/env node
+/* Confere o motor de cálculo (assets/js/calc.js) com casos calculados à mão.
+   Uso:  node tests/testar-calculo.js */
+const path = require('path');
+const Calc = require(path.join(__dirname, '..', 'assets/js/calc.js'));
+const EXEMPLO = require(path.join(__dirname, '..', 'assets/js/exemplo.js'));
+const iso = Calc.toIso, d = Calc.toDay;
+const clone = o => JSON.parse(JSON.stringify(o));
+
+let ok = 0, falhas = 0;
+function igual(rotulo, a, b) {
+  if (a === b || (typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) < 1e-9)) { ok++; return; }
+  falhas++; console.log('  ✗', rotulo, '→ sistema:', a, '| esperado:', b);
+}
+const fer = anos => anos.flatMap(y => Calc.feriadosSP(y).map(f => f.data));
+const estado = (extra = {}) => Object.assign({
+  config: { calendario: 'uteis', menorQue1: 'inteiro', cargaDiaria: 7.75, mesInicio: '2027-03', meses: 2, fteAtualPadrao: 0 },
+  modulos: [
+    { id: 'a', nome: 'A', ativo: true, itens: [{ id: 'i1', nome: '', dias: 1 }] },
+    { id: 'b', nome: 'B', ativo: true, itens: [{ id: 'i2', nome: '', dias: 1 }] },
+  ],
+  projetos: [], demandas: [], feriados: fer([2027]), fteAtual: {},
+}, extra);
+
+/* 1) Arredondamento e calendário */
+igual('ARRED 2,5', Calc.round0(2.5), 3);
+igual('ARRED −2,5', Calc.round0(-2.5), -3);
+igual('ARRED 0,1+0,2 (ruído)', Calc.round0((0.1 + 0.2) * 10 - 0.5), 3);
+const uteis = Calc.calendar('uteis', []), comFer = Calc.calendar('feriados', fer([2027])), corr = Calc.calendar('corridos', []);
+igual('dias úteis de março/2027', uteis.networkdays(d('2027-03-01'), d('2027-03-31')), 23);
+igual('dias úteis de março/2027 com feriados (Sexta-feira Santa 26/03)', comFer.networkdays(d('2027-03-01'), d('2027-03-31')), 22);
+igual('dias corridos de março/2027', corr.networkdays(d('2027-03-01'), d('2027-03-31')), 31);
+igual('5 dias úteis antes de 12/03/2027', iso(uteis.workday(d('2027-03-12'), -5)), '2027-03-05');
+igual('dia útil seguinte a 20/04/2027 com feriados (pula Tiradentes)', iso(comFer.workday(d('2027-04-20'), 1)), '2027-04-22');
+igual('Páscoa 2027', iso(Calc.pascoa(2027)), '2027-03-28');
+const f27 = Calc.feriadosSP(2027).map(f => f.data);
+['2027-02-08', '2027-02-09', '2027-03-26', '2027-05-27', '2027-11-20'].forEach(x => igual('feriado ' + x, f27.includes(x), true));
+
+/* 2) Cronograma de trás para frente */
+{
+  const st = estado({ projetos: [{ id: 'p', nome: 'P', dias: 10, fim: '2027-03-12', modulos: {} }] });
+  const c = Calc.cronograma(st, st.projetos[0]);
+  igual('fim útil', iso(c.fimUtil), '2027-03-12');
+  igual('início do projeto', iso(c.inicio), '2027-03-01');
+  igual('A: dias', c.linhas[0].diasUteis, 5);
+  igual('A: início', iso(c.linhas[0].inicio), '2027-03-01');
+  igual('A: fim', iso(c.linhas[0].fim), '2027-03-05');
+  igual('B: início', iso(c.linhas[1].inicio), '2027-03-08');
+  igual('B: fim', iso(c.linhas[1].fim), '2027-03-12');
+  // fim de vigência no domingo: usa a sexta
+  st.projetos[0].fim = '2027-03-14';
+  igual('fim no domingo → sexta', iso(Calc.cronograma(st, st.projetos[0]).fimUtil), '2027-03-12');
+}
+{
+  const st = estado();
+  st.modulos.push({ id: 'c', nome: 'C', ativo: true, itens: [{ id: 'i3', nome: '', dias: 1 }] });
+  st.projetos = [{ id: 'p', nome: 'P', dias: 10, fim: '2027-03-31', modulos: {} }];
+  igual('arredondamento acumulado 3/4/3', Calc.cronograma(st, st.projetos[0]).linhas.map(l => l.diasUteis).join('/'), '3/4/3');
+  st.projetos[0].modulos = { b: { ativo: false } };
+  igual('módulo desmarcado no projeto: 5/5', Calc.cronograma(st, st.projetos[0]).linhas.map(l => l.diasUteis).join('/'), '5/5');
+}
+{
+  const st = estado();
+  st.modulos[1].itens[0].dias = 99;
+  st.projetos = [{ id: 'p', nome: 'P', dias: 10, fim: '2027-03-31', modulos: {} }];
+  const c1 = Calc.cronograma(st, st.projetos[0]);
+  igual('menos de 1 dia, inteiro: 1 + 10', c1.diasCronograma, 11);
+  igual('observação inteiro', !!c1.linhas[0].observacao, true);
+  st.config.menorQue1 = 'divide';
+  const c2 = Calc.cronograma(st, st.projetos[0]);
+  igual('menos de 1 dia, divide: 0 + 10', c2.diasCronograma, 10);
+  igual('módulo de 0 dia fica no dia do vizinho', iso(c2.linhas[0].inicio), iso(c2.linhas[1].inicio));
+}
+
+/* 3) Esforço, pessoas e capacity */
+{
+  const st = estado({ projetos: [{ id: 'p', nome: 'P', dias: 10, fim: '2027-03-12', modulos: {} }] });
+  let L = Calc.alocacao(st);
+  igual('módulo do cronograma: esforço', L[0].esforco, 5);
+  igual('módulo do cronograma: 1 pessoa', L[0].pessoas, 1);
+  let cap = Calc.capacity(st, L);
+  igual('março: 10 de 23 dias úteis com 1 pessoa', cap.meses[0].necessario, 10 / 23);
+  igual('abril: nada', cap.meses[1].necessario, 0);
+
+  st.projetos[0].modulos = { a: { reap: 0.5 } };
+  L = Calc.alocacao(st);
+  igual('50% reaproveitado: esforço', L[0].esforco, 2.5);
+  igual('50% reaproveitado: meia pessoa', L[0].pessoas, 0.5);
+  igual('março com reaproveitamento', Calc.capacity(st, L).meses[0].necessario, 7.5 / 23);
+}
+{
+  // Sem fim de vigência e todos os módulos com o período do projeto inteiro: o esforço não cresce com o período
+  const st = estado({ projetos: [{ id: 'p', nome: 'P', dias: 10, fim: '', modulos: {
+    a: { ini: '2027-03-01', fim: '2027-03-31' }, b: { ini: '2027-03-01', fim: '2027-03-31' } } }] });
+  const L = Calc.alocacao(st);
+  igual('datas digitadas: origem', L[0].origem, 'manual');
+  igual('datas digitadas: pessoas = 5 ÷ 23', L[0].pessoas, 5 / 23);
+  igual('datas digitadas: março soma o esforço do projeto (10 pessoa-dias)', Calc.capacity(st, L).meses[0].necessario * 23, 10);
+}
+{
+  const st = estado({ demandas: [{ id: 'd', nome: 'Sustentação', inicio: '2027-03-01', fim: '2027-04-30', horas: 7.75, reap: 0 }] });
+  st.fteAtual = { '2027-03': 0.25 };
+  let cap = Calc.capacity(st);
+  igual('demanda de 7:45 por dia = 1 pessoa em março', cap.meses[0].necessario, 1);
+  igual('e em abril', cap.meses[1].necessario, 1);
+  igual('adicional = necessário − atual', cap.meses[0].adicional, 0.75);
+  igual('FTE atual padrão no outro mês', cap.meses[1].atual, 0);
+  st.demandas[0].horas = 3.875; st.demandas[0].fim = '2027-03-12';
+  cap = Calc.capacity(st);
+  igual('demanda de meio dia por 10 dos 23 dias úteis', cap.meses[0].necessario, 0.5 * 10 / 23);
+}
+
+/* 4) Exemplo: a soma da capacity fecha com o esforço de todas as linhas */
+{
+  const st = clone(EXEMPLO); st.feriados = fer([2026, 2027, 2028]); st.config.meses = 14; st.config.mesInicio = '2026-12';
+  const L = Calc.alocacao(st);
+  const cal = Calc.calendar(st.config.calendario, st.feriados);
+  const somaMeses = Calc.capacity(st, L).meses.reduce((s, m) => { const lim = Calc.limitesMes(m.mes); return s + m.necessario * cal.networkdays(lim.ini, lim.fim); }, 0);
+  const esforco = L.reduce((s, l) => s + l.esforco, 0);
+  igual('exemplo: pessoa-dias por mês somam o esforço total', +somaMeses.toFixed(6), +esforco.toFixed(6));
+  igual('exemplo: nenhum módulo do cronograma passa de 1 pessoa', L.filter(l => l.tipo === 'Etapa').every(l => l.pessoas <= 1 + 1e-9), true);
+}
+
+console.log(`\n${ok} conferências certas, ${falhas} diferenças.`);
+process.exit(falhas ? 1 : 0);

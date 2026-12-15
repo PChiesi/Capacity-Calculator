@@ -1,0 +1,26 @@
+# Histórico de alterações
+
+Tudo o que mudou no Capacity Calculator, versão por versão (do mais recente para o mais antigo).
+O mesmo conteúdo aparece na ferramenta em **Manual › Histórico de alterações** (`#/manual/historico`).
+Gerado por `node tools/gerar-changelog.js` a partir de `assets/js/manual.js` — edite lá, não aqui.
+
+## v1.1 — 15/12/2026 · FTE pelo esforço dos módulos e exemplo fictício
+
+- **Correção:** O FTE passa a sair do esforço de cada módulo (os dias da Tese), e não de horas por dia × período. Módulos com o mesmo período deixam de contar, cada um, como uma pessoa o tempo todo. _(Manual: Esforço, reaproveitamento e pessoas)_
+- **Correção:** A capacity mensal distribui as pessoas pelos dias úteis de cada mês (antes, pelos dias corridos e por uma carga fixa de 22 dias). _(Manual: Capacity mensal)_
+- **Melhoria:** Passo 4 virou "Esforço e pessoas": dias do módulo, % reaproveitado, esforço em pessoa-dias e pessoas por módulo. Saíram horas por dia dos módulos, dias no mês e ponderação. _(Manual: Passo 4 · Esforço e pessoas)_
+- **Melhoria:** Reaproveitamento agora é a parte reaproveitada, em %: 40% reaproveitado = o módulo pede 60% do esforço. _(Manual: Esforço, reaproveitamento e pessoas)_
+- **Novo:** O sistema abre vazio e pergunta como começar: do zero, com um exemplo fictício ou importando a planilha. Os dados da planilha original saíram do sistema. _(Manual: Primeiros passos)_
+
+## v1.0 — 15/12/2026 · Primeira versão: a planilha de capacity como sistema guiado
+
+- **Novo:** Passo 1, Módulos: módulos com itens de especificação e dias úteis, peso de cada módulo, ordem e opção de tirar do cálculo. _(Manual: Passo 1 · Módulos e esforço)_
+- **Novo:** Passo 2, Projetos: dias úteis, fim de vigência, módulos por projeto e prévia do cronograma na própria linha. _(Manual: Passo 2 · Projetos e fim de vigência)_
+- **Novo:** Passo 3, Cronograma: cálculo do fim de vigência para trás, opções de dias úteis/feriados/dias corridos e de módulo com menos de 1 dia, linha do tempo e detalhe por módulo. _(Manual: Passo 3 · Cronograma)_
+- **Novo:** Passo 4, Alocação: horas por dia, reaproveitamento, dias úteis, FTE e ponderação por módulo, com demandas do dia a dia. _(Manual: Passo 4 · Esforço e pessoas)_
+- **Novo:** Passo 5, Capacity mensal: FTE necessário, atual e adicional por mês, gráfico da equipe ou por projeto e FTE atual ajustável por mês. _(Manual: Passo 5 · Capacity mensal)_
+- **Novo:** Feriados editáveis, gerador de feriados de São Paulo e conferência da lista. _(Manual: Feriados)_
+- **Novo:** Importação da planilha Capacity Planning (.xlsx). _(Manual: Importar a planilha Capacity Planning)_
+- **Novo:** Exportação para Excel com as abas da planilha. _(Manual: Exportar para o Excel)_
+- **Novo:** Cronograma conferido contra a planilha recalculada nas quatro combinações de opções, sem nenhuma diferença. _(Manual: Datas do cronograma (de trás para frente))_
+- **Novo:** Dados salvos no navegador, backup, tema claro e escuro e versão em arquivo único para usar offline. _(Manual: Onde ficam os dados, backup e uso offline)_

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Capacity Calculator</title>
+  <meta name="description" content="Capacity Planning guiado: do esforço dos módulos ao cronograma de trás para frente e ao FTE necessário em cada mês.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23006729'/%3E%3Cpath d='M8 23V15M13 23V10M18 23v-6M23 23V8' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+  <script>
+    // Aplica o tema antes de desenhar, sem piscar branco: escolha salva, senão o tema do sistema
+    try { document.documentElement.dataset.theme = localStorage.getItem('capacity-planning:theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) { document.documentElement.dataset.theme = 'light'; }
+  </script>
+  <link rel="stylesheet" href="assets/css/design-system.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+  <div class="ds-shell">
+    <aside class="ds-sidebar" aria-label="Navegação principal">
+      <a class="ds-brand" href="#/" style="text-decoration:none">
+        <span class="ds-brand-mark">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 20v-7M10 20V8M15 20v-5M20 20V5"/></svg>
+        </span>
+        <span><span class="ds-brand-name">Capacity Calculator</span><br><span class="ds-brand-sub">Capacity Planning guiado</span></span>
+      </a>
+      <nav class="ds-nav">
+        <a href="#/" data-nav="inicio"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg>Início</a>
+        <div class="ds-nav-label">Passo a passo</div>
+        <a href="#/modulos" data-nav="modulos"><span class="nav-n">1</span>Módulos</a>
+        <a href="#/projetos" data-nav="projetos"><span class="nav-n">2</span>Projetos</a>
+        <a href="#/cronograma" data-nav="cronograma"><span class="nav-n">3</span>Cronograma</a>
+        <a href="#/alocacao" data-nav="alocacao"><span class="nav-n">4</span>Alocação</a>
+        <a href="#/capacity" data-nav="capacity"><span class="nav-n">5</span>Capacity mensal</a>
+        <div class="ds-nav-label">Apoio</div>
+        <a href="#/feriados" data-nav="feriados"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Feriados</a>
+        <a href="#/configuracoes" data-nav="config"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Configurações e dados</a>
+        <div class="ds-nav-label">Ajuda</div>
+        <a href="#/manual" data-nav="manual"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg>Manual <span class="ds-nav-new" id="nav-manual-new" hidden>novo</span></a>
+        <a href="#/manual/historico" data-nav="historico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/></svg>Histórico de alterações</a>
+      </nav>
+      <div class="ds-sidebar-foot">
+        <div class="ds-nav-label" style="padding-top:0">Arquivos</div>
+        <button type="button" data-act="importar-planilha"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>Importar planilha (.xlsx)</button>
+        <button type="button" data-act="backup-exportar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Exportar backup</button>
+        <button type="button" data-act="backup-importar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>Importar backup</button>
+        <button id="theme-btn" type="button">Tema</button>
+        <input type="file" id="file-xlsx" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+        <input type="file" id="file-json" accept="application/json,.json" hidden>
+      </div>
+    </aside>
+    <div class="nav-scrim" id="nav-scrim"></div>
+
+    <div class="ds-main">
+      <header class="ds-topbar">
+        <button class="btn btn-ghost btn-icon ds-menu-btn" id="menu-btn" aria-label="Abrir menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+        </button>
+        <nav class="ds-crumbs" id="crumbs" aria-label="Você está em"></nav>
+        <span class="grow"></span>
+        <button class="btn btn-sm btn-ghost" type="button" data-act="excel" data-tip="Baixa um .xlsx com as abas Tese, Cronograma, Projetos, Capacity Mensal e Feriados"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13l6 6M15 13l-6 6"/></svg><span class="hide-sm">Exportar Excel</span></button>
+        <a class="btn btn-sm btn-ghost" href="#/manual" data-tip="Manual: como usar cada passo e o histórico de alterações"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg><span class="hide-sm">Manual</span></a>
+        <!-- download-offline: retirado pelo tools/build-single.py na versão em arquivo único -->
+        <a class="btn btn-sm btn-primary download-offline" href="dist/capacity-calculator.html" download="capacity-calculator.html" data-tip="Baixa o sistema inteiro num só arquivo HTML: abre com dois cliques, sem internet. Seus dados ficam em cada navegador: para levá-los, use Exportar backup aqui e Importar backup no arquivo baixado."><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><span class="hide-sm">Baixar para usar offline</span></a>
+        <!-- /download-offline -->
+      </header>
+      <main class="ds-content" id="view" tabindex="-1"></main>
+    </div>
+  </div>
+
+  <script src="vendor/xlsx.full.min.js"></script>
+  <script src="assets/js/ui.js"></script>
+  <script src="assets/js/calc.js"></script>
+  <script src="assets/js/exemplo.js"></script>
+  <script src="assets/js/store.js"></script>
+  <script src="assets/js/charts.js"></script>
+  <script src="assets/js/xlsx-writer.js"></script>
+  <script src="assets/js/importar.js"></script>
+  <script src="assets/js/exportar.js"></script>
+  <script src="assets/js/manual.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>
