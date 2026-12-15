@@ -4,6 +4,11 @@ Tudo o que mudou no Capacity Calculator, versão por versão (do mais recente pa
 O mesmo conteúdo aparece na ferramenta em **Manual › Histórico de alterações** (`#/manual/historico`).
 Gerado por `node tools/gerar-changelog.js` a partir de `assets/js/manual.js` — edite lá, não aqui.
 
+## v1.4 — 15/12/2026 · Linha do tempo com escala e botões no fim das listas
+
+- **Melhoria:** Linha do tempo com escala à escolha: Caber na tela, Trimestres, Meses (padrão) ou Semanas. Os meses não ficam mais espremidos: a linha rola para o lado, com os nomes dos projetos fixos. _(Manual: Passo 3 · Cronograma)_
+- **Melhoria:** Módulos, Projetos e Demandas têm o botão de adicionar também no fim da lista, para não precisar subir a tela a cada item novo. _(Manual: Onde fica cada coisa)_
+
 ## v1.3 — 15/12/2026 · Campos mais fáceis de digitar e colar
 
 - **Correção:** Campos de data aceitam digitar e colar: dd/mm/aaaa com as barras automáticas, e também 15.03.2027, 2027-03-15, 5/3/27 ou 15032027. O calendário continua no ícone ao lado. _(Manual: Onde fica cada coisa)_

@@ -88,6 +88,10 @@
     return v;
   }
 
+  /* Escala da linha do tempo, guardada neste navegador */
+  const KEY_ESCALA = 'capacity-calculator:escala-gantt';
+  const escalaGantt = () => { try { const v = localStorage.getItem(KEY_ESCALA); return Charts.ESCALAS[v] ? v : 'meses'; } catch (e) { return 'meses'; } };
+
   /* ======================= Passos ======================= */
   const PASSOS = [
     { id: 'modulos', n: 1, nome: 'Módulos', sub: 'esforço de cada módulo', ic: 'puzzle' },
@@ -212,7 +216,7 @@
           <thead><tr><th>Ordem</th><th>Considerar</th><th>Módulo</th><th>Itens de especificação e dias úteis</th><th class="c">Dias úteis</th><th class="c">Peso (%)</th><th></th></tr></thead>
           <tbody>${rows || `<tr><td colspan="7"><div class="empty">${icon('puzzle')}<b>Nenhum módulo</b><span>Clique em Novo módulo para começar.</span></div></td></tr>`}</tbody>
           <tfoot><tr><td colspan="4" class="r strong">Total dos módulos considerados</td><td class="c strong">${num(res.total, res.total % 1 ? 1 : 0)}</td><td class="c strong">${res.total ? '100%' : '—'}</td><td></td></tr></tfoot>
-        </table></div></div>
+        </table></div><div class="add-fim"><button class="btn btn-primary" data-act="mod-add">${icon('plus')}Novo módulo</button></div></div>
         <aside class="col gap-3">
           <div class="card card-pad"><h3>Peso de cada módulo</h3><p class="hint mb-2">É esta média que distribui os dias de cada projeto.</p>${Charts.barrasModulos(st, res) || '<p class="muted">Sem módulos considerados.</p>'}</div>
           ${dica('<b>Ordem importa:</b> no cronograma, os módulos entram nesta sequência, um depois do outro, e o último termina no fim de vigência. <b>Considerar</b> desligado tira o módulo do cálculo sem apagá-lo.')}
@@ -246,7 +250,8 @@
       ${sit.nSemFim ? dica(`<b>${sit.nSemFim} projeto(s) sem fim de vigência.</b> Eles ficam fora do cronograma; na alocação, valem as datas digitadas à mão (se houver).`, 'warn') : ''}
       <div class="card"><div class="table-wrap"><table class="table t-proj">
         <thead><tr><th></th><th>Projeto</th><th>Dias úteis</th><th>Fim de vigência</th><th>Módulos</th><th>Cronograma calculado</th><th></th></tr></thead>
-        <tbody>${rows || `<tr><td colspan="7"><div class="empty">${icon('folder')}<b>Nenhum projeto</b><span>Clique em Novo projeto.</span></div></td></tr>`}</tbody></table></div></div>
+        <tbody>${rows || `<tr><td colspan="7"><div class="empty">${icon('folder')}<b>Nenhum projeto</b><span>Clique em Novo projeto.</span></div></td></tr>`}</tbody></table></div>
+        <div class="add-fim"><button class="btn btn-primary" data-act="proj-add">${icon('plus')}Novo projeto</button></div></div>
       <div class="grid-2 mt-4">
         ${dica('<b>Fim de vigência em fim de semana ou feriado?</b> O cálculo usa o dia útil anterior, como na planilha. Um projeto sem dias úteis fica em branco no cronograma.')}
         ${dica('<b>Módulos por projeto:</b> se um projeto não usa algum módulo, desmarque em <i>Módulos</i>. O peso dos módulos restantes é recalculado só para ele, e os dias do projeto continuam os mesmos.')}
@@ -316,8 +321,9 @@
         ${stat('Primeiro início', fmtD(ini), ini != null ? 'o projeto que começa antes' : '')}
         ${stat('Último fim', fmtD(fim), fim != null ? 'o fim de vigência mais distante' : '')}
         ${stat('Módulos com menos de 1 dia', int(meio), st.config.menorQue1 === 'divide' ? 'dividem o dia com o vizinho' : 'contados como 1 dia inteiro', meio ? 'amber' : '')}</div>
-      ${ok.length ? `<div class="card card-pad mt-3"><div class="card-title"><h3>Linha do tempo</h3><span class="hint">Passe o mouse numa barra para ver as datas do módulo. ◆ = fim de vigência.</span></div>
-        <div class="chart-wrap">${Charts.gantt(st, ok)}</div>${Charts.legendaModulos(st, new Set(ok.flatMap(c => c.linhas.map(l => l.modulo.id))))}</div>`
+      ${ok.length ? `<div class="card card-pad mt-3"><div class="card-title"><div><h3>Linha do tempo</h3><span class="hint">Passe o mouse numa barra para ver as datas do módulo. ◆ = fim de vigência. Nas escalas maiores, role para os lados.</span></div>
+          <div class="gantt-tools"><span class="opt-l">Escala</span><div class="segmented" role="group">${Object.entries(Charts.ESCALAS).map(([k, e]) => `<button class="${escalaGantt() === k ? 'on' : ''}" data-act="gantt-escala" data-v="${k}">${e.nome}</button>`).join('')}</div></div></div>
+        ${Charts.gantt(st, ok, { escala: escalaGantt() })}${Charts.legendaModulos(st, new Set(ok.flatMap(c => c.linhas.map(l => l.modulo.id))))}</div>`
         : `<div class="card mt-3"><div class="empty">${icon('gantt')}<b>Nada para mostrar ainda</b><span>Informe os dias úteis e o fim de vigência dos projetos no <a href="#/projetos">passo 2</a>.</span></div></div>`}
       <div class="card mt-3"><div class="card-head"><h3>Resumo por projeto</h3></div><div class="table-wrap"><table class="table table-sm">
         <thead><tr><th>Projeto</th><th class="c">Dias úteis</th><th class="c">Fim de vigência</th><th class="c">Fim (dia útil)</th><th class="c">Início</th><th class="c">Dias no cronograma</th></tr></thead><tbody>${resumo}</tbody></table></div></div>
@@ -379,7 +385,7 @@
       <div class="card mt-4"><div class="card-head"><h3>Demandas do dia a dia</h3><button class="btn btn-sm btn-primary" data-act="dm-add">${icon('plus')}Nova demanda</button></div>
         <p class="hint card-hint">Sustentação e outras demandas fora dos projetos: informe o período e quantas horas por dia elas tomam da equipe. ${fmtHoras(cfg.cargaDiaria)} por dia = 1 pessoa.</p>
         <div class="table-wrap"><table class="table table-sm"><thead><tr><th>Demanda</th><th>Jornada</th><th class="c">Início</th><th class="c">Fim</th><th class="c">Horas por dia</th><th class="c">Reaproveitado</th><th class="c">Dias úteis</th><th class="c">Pessoas</th><th></th></tr></thead>
-        <tbody>${demRows || '<tr><td colspan="9" class="muted c">Nenhuma demanda.</td></tr>'}</tbody></table></div></div>
+        <tbody>${demRows || '<tr><td colspan="9" class="muted c">Nenhuma demanda.</td></tr>'}</tbody></table></div><div class="add-fim"><button class="btn btn-sm btn-primary" data-act="dm-add">${icon('plus')}Nova demanda</button></div></div>
       ${navPassos('alocacao')}`;
   }
 
@@ -559,6 +565,8 @@
     const idxFoco = !foco && ae && ae !== document.body && $('#view').contains(ae) ? [...$('#view').querySelectorAll(FOCAVEIS)].indexOf(ae) : -1;
     const sel = foco && typeof ae.selectionStart === 'number' ? [ae.selectionStart, ae.selectionEnd] : null;
     const y = window.scrollY;
+    const rolagens = {};
+    document.querySelectorAll('[data-scroll]').forEach(el => { rolagens[el.dataset.scroll] = el.scrollLeft; });
     $('#view').innerHTML = R.v(r.sub, r.q);
     document.querySelectorAll('.ds-nav a').forEach(a => a.classList.toggle('active', a.dataset.nav === (r.base === 'manual' && r.sub === 'historico' ? 'historico' : R.nav)));
     $('#crumbs').innerHTML = `<a href="#/">Capacity Calculator</a>${icon('chevronRight')}<span class="current">${esc(r.base === 'manual' && r.sub === 'historico' ? 'Histórico de alterações' : R.t)}</span>`;
@@ -566,6 +574,7 @@
     if (mudouRota) { window.scrollTo(0, 0); ultimaRota = chave; $('#view').focus({ preventScroll: true }); }
     else {
       window.scrollTo(0, y);
+      Object.entries(rolagens).forEach(([k, v]) => { const el = document.querySelector(`[data-scroll="${k}"]`); if (el) el.scrollLeft = v; });
       if (foco) { const el = document.querySelector(`[data-k="${CSS.escape(foco)}"]`); if (el) { el.focus({ preventScroll: true }); if (sel) try { el.setSelectionRange(sel[0], sel[1]); } catch (e) { /* inputs sem seleção */ } } }
       else if (idxFoco >= 0) { const el = $('#view').querySelectorAll(FOCAVEIS)[idxFoco]; if (el) el.focus({ preventScroll: true }); }
     }
@@ -613,6 +622,7 @@
   };
 
   const ON_CLICK = {
+    'gantt-escala': d => { try { localStorage.setItem(KEY_ESCALA, d.v); } catch (e) { /* sem acesso */ } render(); const n = document.querySelector('[data-scroll="gantt"]'); if (n) n.scrollLeft = 0; },
     'mod-add': () => { Store.set(s => { const id = Store.uid('m'); s.modulos.push({ id, nome: 'Novo módulo', ativo: true, itens: [{ id: Store.uid('i'), nome: '', dias: '' }] }); }); focarUltimo('[data-act="mod-nome"]'); },
     'mod-up': d => Store.set(s => mover(s.modulos, d.id, -1)),
     'mod-down': d => Store.set(s => mover(s.modulos, d.id, 1)),
@@ -660,7 +670,7 @@
     'zerar': async () => { if (await UI.confirm({ title: 'Começar do zero?', message: 'Módulos, projetos, demandas e ajustes saem. Os feriados ficam. Exporte um backup antes, se quiser guardá-los.', confirmText: 'Apagar e começar', danger: true })) { Store.zerar(); location.hash = '#/modulos'; UI.toast('Tudo limpo: comece pelos módulos'); } },
   };
 
-  function focarUltimo(sel) { setTimeout(() => { const all = document.querySelectorAll(sel); const el = all[all.length - 1]; if (el) { el.focus(); el.select && el.select(); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 30); }
+  function focarUltimo(sel) { setTimeout(() => { const all = document.querySelectorAll(sel); const el = all[all.length - 1]; if (el) { el.focus(); el.select && el.select(); el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } }, 30); }
 
   function backupExportar() {
     const dados = Object.assign({ app: 'capacity-planning', exportadoEm: new Date().toISOString() }, Store.state);

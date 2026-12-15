@@ -69,7 +69,7 @@
           <ul><li><b>Considerar:</b> <i>Dias úteis + feriados</i> (pula fins de semana e feriados da lista; planilha "Sim"), <i>Só dias úteis</i> (pula só sábados e domingos; planilha "Não") ou <i>Dias corridos</i> (todos os dias contam).</li>
           <li><b>Módulo com menos de 1 dia:</b> <i>Conta 1 dia inteiro</i> (todo módulo tem pelo menos 1 dia e o projeto pode começar antes) ou <i>Divide o dia</i> (o módulo divide o dia com o vizinho e o projeto fica com os dias exatos).</li></ul></li>
         <li>Indicadores: projetos calculados, primeiro início, último fim e módulos com menos de 1 dia.</li>
-        <li><b>Linha do tempo</b>: uma linha por projeto, com os módulos coloridos em sequência e ◆ no fim de vigência. Passe o mouse numa barra para ver as datas.</li>
+        <li><b>Linha do tempo</b>: uma linha por projeto, com os módulos coloridos em sequência e ◆ no fim de vigência. Passe o mouse numa barra para ver as datas. Em <b>Escala</b> você escolhe como ver: <b>Caber na tela</b> (tudo de uma vez), <b>Trimestres</b>, <b>Meses</b> ou <b>Semanas</b>. Nas escalas mais abertas a linha do tempo rola para o lado e os nomes dos projetos ficam fixos à esquerda. A escolha fica salva neste navegador.</li>
         <li><b>Resumo por projeto</b> e <b>Módulos de cada projeto</b> (abra um projeto para ver % do módulo, dias exatos, dias úteis, início, fim e a observação).</li>
         <li><b>Imprimir</b> gera uma página limpa (ou PDF). <b>Excel</b> exporta tudo.</li>
       </ul>` },
@@ -168,6 +168,10 @@
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
+    { versao: '1.4', data: '2026-12-15', titulo: 'Linha do tempo com escala e botões no fim das listas', itens: [
+      { tipo: 'melhoria', secao: 'cronograma', texto: 'Linha do tempo com escala à escolha: Caber na tela, Trimestres, Meses (padrão) ou Semanas. Os meses não ficam mais espremidos: a linha rola para o lado, com os nomes dos projetos fixos.' },
+      { tipo: 'melhoria', secao: 'onde-fica', texto: 'Módulos, Projetos e Demandas têm o botão de adicionar também no fim da lista, para não precisar subir a tela a cada item novo.' },
+    ] },
     { versao: '1.3', data: '2026-12-15', titulo: 'Campos mais fáceis de digitar e colar', itens: [
       { tipo: 'correcao', secao: 'onde-fica', texto: 'Campos de data aceitam digitar e colar: dd/mm/aaaa com as barras automáticas, e também 15.03.2027, 2027-03-15, 5/3/27 ou 15032027. O calendário continua no ícone ao lado.' },
       { tipo: 'correcao', secao: 'onde-fica', texto: 'A tela não se redesenha mais no meio da digitação. Tab e clique logo depois de editar levam ao campo ou botão certo.' },
