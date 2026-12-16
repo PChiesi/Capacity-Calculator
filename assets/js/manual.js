@@ -85,7 +85,8 @@
     { id: 'capacity', grupo: 'passos', titulo: 'Passo 5 · Capacity mensal', html: `
       <ul>
         <li>Escolha o <b>primeiro mês</b>, a <b>quantidade de meses</b> e o <b>FTE atual</b> (a equipe de hoje). Para um mês diferente, mude direto na linha <b>FTE atual</b> da tabela (fica destacado); <b>Limpar ajustes por mês</b> desfaz.</li>
-        <li><b>Disponibilidade da equipe</b> (%), <b>início do planejamento</b> (vazio = 1º dia do primeiro mês) e o que fazer com <b>projeto que começaria antes</b> dele: apertar até o fim de vigência ou considerar já feito.</li>
+        <li><b>Disponibilidade da equipe</b> (%), <b>início do planejamento</b> (vazio = 1º dia do primeiro mês) e o que fazer com <b>projeto que começaria antes</b> dele: <b>recuperar com pessoas a mais</b> (padrão), apertar os módulos ou considerar já feito.</li>
+        <li><b>Recuperação de atraso</b> (padrão): o cronograma e o fim de vigência não mudam. Os dias do cronograma que caíam antes do início do planejamento são o <b>atraso</b>; o esforço deles é refeito em paralelo, do início do planejamento até o fim de vigência. <b>Pessoas a mais = esforço atrasado ÷ dias que sobram</b>, arredondado para cima. Exemplo: 50 dias de atraso e 30 dias até o fim de vigência = 50 ÷ 30 = 1,67, ou seja, <b>2 pessoas a mais</b> (uma pelos 30 dias e outra por 20 dias), além da pessoa que segue o cronograma. A linha do tempo mostra, embaixo do projeto, os dias de atraso (cinza) e a recuperação (vermelho); o quadro <b>Recuperação de atraso</b> aparece nos passos 3 e 5, e a capacity soma a recuperação no FTE necessário, com uma linha separada na tabela.</li>
         <li>Indicadores: pessoas a mais no pico, pico de FTE necessário, maior FTE adicional, meses acima da equipe e média.</li>
         <li>Gráfico <b>Equipe atual × adicional</b> (verde-claro = equipe atual, verde = o necessário que a equipe cobre, vermelho = o que falta, linha = FTE necessário) ou <b>Por projeto</b> (quanto cada projeto e demanda pesa em cada mês, com a equipe atual marcada).</li>
         <li>A tabela mês a mês traz FTE necessário, atual e adicional (e, no modo Por projeto, uma linha por projeto).</li>
@@ -121,7 +122,7 @@
         <li><b>Pessoas</b> = esforço ÷ dias úteis do período. Ex.: 6 pessoa-dias em 10 dias úteis = 0,6 pessoa.</li>
         <li><b>Demandas</b>: pessoas = horas por dia ÷ horas de um dia de trabalho (7:45), × (100% − reaproveitado).</li>
         <li><b>Premissa do cronograma:</b> cada módulo é feito por 1 pessoa, um depois do outro, terminando no fim de vigência. Por isso um projeto de 120 dias começa cerca de 6 meses antes do fim.</li>
-        <li><b>Projeto que começaria antes do início do planejamento</b>: com <i>Apertar até o fim de vigência</i> (padrão), os módulos ficam na mesma ordem e proporção entre o início do planejamento e o fim de vigência, e cada um pede mais pessoas. Ex.: 20 dias de trabalho em 10 dias úteis = 2 pessoas. Com <i>Considerar já feito</i>, o trabalho de antes sai da conta.</li>
+        <li><b>Projeto que começaria antes do início do planejamento</b>: com <i>Recuperar com pessoas a mais</i> (padrão), os módulos seguem as datas do cronograma a partir do início do planejamento; o esforço que caía antes vira a linha <b>Recuperação do atraso</b>, de pessoas = esforço atrasado ÷ dias úteis do início do planejamento até o fim de vigência. Ex.: 50 pessoa-dias atrasados em 30 dias = 1,67 FTE, ou 2 pessoas a mais (uma por 30 dias e outra por 20). Com <i>Apertar os módulos</i>, os módulos ficam na mesma ordem e proporção entre o início do planejamento e o fim de vigência, e cada um pede mais pessoas. Ex.: 20 dias de trabalho em 10 dias úteis = 2 pessoas. Com <i>Considerar já feito</i>, o trabalho de antes sai da conta.</li>
         <li>Por que mudou na versão 1.1: a planilha multiplicava <i>horas por dia × dias do período</i> em cada módulo. Quando os módulos de um projeto tinham o mesmo período (o projeto inteiro), cada um contava como uma pessoa o tempo todo. Um projeto com 14 módulos pedia 12 pessoas. Agora o esforço vem dos dias da Tese e não cresce com o tamanho do período.</li>
       </ul>` },
     { id: 'calc-capacity', grupo: 'calculo', titulo: 'Capacity mensal', html: `
@@ -168,6 +169,11 @@
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
+    { versao: '1.5', data: '2026-12-16', titulo: 'Recuperação de atraso', itens: [
+      { tipo: 'novo', secao: 'capacity', texto: 'Projeto que começaria antes do início do planejamento ganha a recuperação de atraso: o cronograma segue igual e o esforço dos dias atrasados é refeito por pessoas a mais até o fim de vigência (ex.: 50 dias de atraso em 30 dias = 2 pessoas a mais, uma por 30 dias e outra por 20).' },
+      { tipo: 'novo', secao: 'cronograma', texto: 'A linha do tempo mostra a recuperação numa linha separada embaixo do projeto: dias de atraso em cinza e pessoas a mais em vermelho. Quadro "Recuperação de atraso" nos passos 3 e 5 e linha própria na tabela da capacity.' },
+      { tipo: 'melhoria', secao: 'capacity', texto: 'Recuperar com pessoas a mais passa a ser o padrão. Apertar os módulos e considerar já feito continuam como opção.' },
+    ] },
     { versao: '1.4', data: '2026-12-15', titulo: 'Linha do tempo com escala e botões no fim das listas', itens: [
       { tipo: 'melhoria', secao: 'cronograma', texto: 'Linha do tempo com escala à escolha: Caber na tela, Trimestres, Meses (padrão) ou Semanas. Os meses não ficam mais espremidos: a linha rola para o lado, com os nomes dos projetos fixos.' },
       { tipo: 'melhoria', secao: 'onde-fica', texto: 'Módulos, Projetos e Demandas têm o botão de adicionar também no fim da lista, para não precisar subir a tela a cada item novo.' },

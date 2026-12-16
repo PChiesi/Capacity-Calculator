@@ -276,3 +276,17 @@ details.man-s { margin-bottom: 8px; }
   .chart-wrap { overflow: visible; }
   .gantt-scroll { overflow: visible; }
 }
+
+/* Recuperação de atraso na linha do tempo */
+.g-perdido { fill: color-mix(in srgb, var(--text-3) 22%, transparent); stroke: var(--text-3); stroke-dasharray: 4 3; }
+.g-recup { fill: var(--red, #E60018); opacity: .88; }
+.g-mask { fill: var(--surface, #fff); opacity: .55; }
+.g-plan { stroke: var(--red, #E60018); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.g-rec-l { fill: var(--red, #E60018); font-style: italic; }
+.g-in.dark { fill: var(--text, #1f2937); }
+.legend i.lg-rec { background: repeating-linear-gradient(45deg, var(--red, #E60018) 0 3px, color-mix(in srgb, var(--red, #E60018) 35%, transparent) 3px 6px); }
+.legend i.lg-perdido { background: color-mix(in srgb, var(--text-3) 22%, transparent); border: 1px dashed color-mix(in srgb, var(--text-3) 60%, transparent); }
+.d-block { display: block; }
+.card-rec .card-head h3 { display: inline-flex; align-items: center; gap: 6px; color: var(--danger-500); }
+.card-rec .card-head h3 svg { width: 18px; height: 18px; }
+.rec-row td { background: color-mix(in srgb, var(--red) 6%, transparent); }

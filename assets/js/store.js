@@ -26,7 +26,7 @@
     calendario: 'uteis',          // 'feriados' | 'uteis' | 'corridos'  (Cronograma C3: Sim = feriados, Não = uteis)
     menorQue1: 'inteiro',         // 'inteiro' | 'divide'                 (Cronograma C4)
     inicioPlanejamento: '',       // vazio = 1º dia do mês inicial da capacity
-    antesDoInicio: 'apertar',     // 'apertar' (até o fim de vigência) | 'ignorar' (já feito)
+    antesDoInicio: 'recuperar',   // 'recuperar' (pessoas extras até o fim de vigência) | 'apertar' (módulos apertados) | 'ignorar' (já feito)
     disponibilidade: 1,           // parte do tempo da equipe que vai para projetos e demandas
     cargaDiaria: 7.75,            // horas de um dia de trabalho (7:45): converte as horas das demandas em pessoas
     mesInicio: '',
@@ -37,7 +37,7 @@
   function vazio() {
     const hoje = new Date();
     return {
-      versao: 2,
+      versao: 3,
       config: Object.assign({}, CONFIG_PADRAO, { mesInicio: `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}` }),
       modulos: [], projetos: [], demandas: [], feriados: [], nomesFeriados: {}, fteAtual: {},
     };
@@ -49,6 +49,9 @@
     s = Object.assign(base, s || {});
     s.config = Object.assign({}, CONFIG_PADRAO, base.config.mesInicio ? { mesInicio: base.config.mesInicio } : {}, s.config || {});
     if (!s.config.mesInicio) s.config.mesInicio = base.config.mesInicio;
+    // versão 1.5: a recuperação de atraso passou a ser o padrão no lugar de "apertar"
+    if ((Number(s.versao) || 2) < 3 && s.config.antesDoInicio === 'apertar') s.config.antesDoInicio = 'recuperar';
+    s.versao = 3;
     s.modulos = (s.modulos || []).map(m => ({ id: m.id || uid('m'), nome: m.nome || 'Módulo', ativo: m.ativo !== false, itens: (m.itens || []).map(it => ({ id: it.id || uid('i'), nome: it.nome || '', dias: it.dias === '' || it.dias == null ? '' : Number(it.dias) })) }));
     s.projetos = (s.projetos || []).map((p, i) => ({
       id: p.id || uid('p'), nome: p.nome || `Projeto ${i + 1}`, dias: p.dias === '' || p.dias == null ? '' : Number(p.dias),

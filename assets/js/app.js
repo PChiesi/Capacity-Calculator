@@ -299,6 +299,8 @@
     const st = S();
     const crs = st.projetos.map(p => Calc.cronograma(st, p));
     const ok = crs.filter(c => c.inicio != null);
+    const recs = Calc.alocacao(st).filter(l => l.tipo === 'Recuperacao');
+    const recMap = new Map(recs.map(r => [r.projeto.id, r]));
     const ini = ok.length ? Math.min(...ok.map(c => c.inicio)) : null;
     const fim = ok.length ? Math.max(...ok.map(c => c.fimUtil)) : null;
     const meio = crs.reduce((s, c) => s + c.linhas.filter(l => l.observacao).length, 0);
@@ -315,16 +317,17 @@
     return `${cabecalho('cronograma', 'Cronograma calculado', 'Todo o planejamento sai daqui: cada módulo ocupa os seus dias, em sequência, e o último termina no fim de vigência. Mude as opções e veja o cronograma se refazer na hora.',
       `<button class="btn" data-act="print">${icon('print')}Imprimir</button><button class="btn" data-act="excel">${icon('download')}Excel</button>`)}
       ${opcoesCalculo()}
-      ${(() => { const a = projetosAntes(st); if (!a.length) return ''; const ap = st.config.antesDoInicio !== 'ignorar';
-        return dica(`<b>${a.length === 1 ? '1 projeto começaria' : a.length + ' projetos começariam'} antes do início do planejamento (${fmtD(Calc.inicioPlanejamento(st.config))}):</b> ${a.map(c => `${esc(c.projeto.nome)} (${fmtD(c.inicio)})`).join(', ')}. ${ap ? 'Na alocação e na capacity, os módulos deles são <b>apertados</b> até o fim de vigência, com mais pessoas ao mesmo tempo.' : 'Na capacity, o trabalho de antes é considerado <b>já feito</b>.'} Mude isso no <a href="#/capacity">passo 5</a>.`, 'warn'); })()}
+      ${(() => { const a = projetosAntes(st); if (!a.length) return ''; const modo = modoAntes(st.config);
+        return dica(`<b>${a.length === 1 ? '1 projeto começaria' : a.length + ' projetos começariam'} antes do início do planejamento (${fmtD(Calc.inicioPlanejamento(st.config))}):</b> ${a.map(c => `${esc(c.projeto.nome)} (${fmtD(c.inicio)})`).join(', ')}. ${modo === 'recuperar' ? 'O cronograma continua igual e o trabalho dos dias que ficaram para trás vira uma <b>recuperação</b>, com pessoas a mais até o fim de vigência (veja abaixo e na linha do tempo).' : modo === 'apertar' ? 'Na alocação e na capacity, os módulos deles são <b>apertados</b> até o fim de vigência, com mais pessoas ao mesmo tempo.' : 'Na capacity, o trabalho de antes é considerado <b>já feito</b>.'} Mude isso no <a href="#/capacity">passo 5</a>.`, 'warn'); })()}
       <div class="kpis mt-3">${stat('Projetos no cronograma', `${ok.length}<small>/${crs.length}</small>`, crs.length - ok.length ? `${crs.length - ok.length} sem fim de vigência ou dias` : 'todos calculados')}
         ${stat('Primeiro início', fmtD(ini), ini != null ? 'o projeto que começa antes' : '')}
         ${stat('Último fim', fmtD(fim), fim != null ? 'o fim de vigência mais distante' : '')}
         ${stat('Módulos com menos de 1 dia', int(meio), st.config.menorQue1 === 'divide' ? 'dividem o dia com o vizinho' : 'contados como 1 dia inteiro', meio ? 'amber' : '')}</div>
       ${ok.length ? `<div class="card card-pad mt-3"><div class="card-title"><div><h3>Linha do tempo</h3><span class="hint">Passe o mouse numa barra para ver as datas do módulo. ◆ = fim de vigência. Nas escalas maiores, role para os lados.</span></div>
           <div class="gantt-tools"><span class="opt-l">Escala</span><div class="segmented" role="group">${Object.entries(Charts.ESCALAS).map(([k, e]) => `<button class="${escalaGantt() === k ? 'on' : ''}" data-act="gantt-escala" data-v="${k}">${e.nome}</button>`).join('')}</div></div></div>
-        ${Charts.gantt(st, ok, { escala: escalaGantt() })}${Charts.legendaModulos(st, new Set(ok.flatMap(c => c.linhas.map(l => l.modulo.id))))}</div>`
+        ${Charts.gantt(st, ok, { escala: escalaGantt(), recuperacao: recMap })}${Charts.legendaModulos(st, new Set(ok.flatMap(c => c.linhas.map(l => l.modulo.id))))}${recs.length ? '<div class="legend"><span><i class="lg-perdido"></i>Dias de atraso (antes do início do planejamento)</span><span><i style="background:var(--red)"></i>Recuperação: pessoas a mais até o fim de vigência</span></div>' : ''}</div>`
         : `<div class="card mt-3"><div class="empty">${icon('gantt')}<b>Nada para mostrar ainda</b><span>Informe os dias úteis e o fim de vigência dos projetos no <a href="#/projetos">passo 2</a>.</span></div></div>`}
+      ${cardRecuperacao(recs)}
       <div class="card mt-3"><div class="card-head"><h3>Resumo por projeto</h3></div><div class="table-wrap"><table class="table table-sm">
         <thead><tr><th>Projeto</th><th class="c">Dias úteis</th><th class="c">Fim de vigência</th><th class="c">Fim (dia útil)</th><th class="c">Início</th><th class="c">Dias no cronograma</th></tr></thead><tbody>${resumo}</tbody></table></div></div>
       ${ok.length ? `<div class="row between mt-4 mb-2"><h2 class="sec-t m0">Módulos de cada projeto</h2><span class="row gap-1"><button class="btn btn-sm btn-ghost" data-act="det-all" data-v="1">Abrir todos</button><button class="btn btn-sm btn-ghost" data-act="det-all" data-v="0">Fechar todos</button></span></div><div class="col gap-2">${detalhes}</div>` : ''}
@@ -342,23 +345,26 @@
       const ls = etapas.filter(l => l.projeto === p);
       if (!ls.length) return '';
       const id = 'al-' + p.id;
-      const esf = ls.reduce((s, l) => s + l.esforco, 0);
+      const rec = linhas.find(l => l.tipo === 'Recuperacao' && l.projeto === p);
+      const esf = ls.reduce((s, l) => s + l.esforco, 0) + (rec ? rec.esforco : 0);
       const datas = ls.filter(l => l.ini != null);
       const periodo = datas.length ? `${fmtD(Math.min(...datas.map(l => l.ini)))} → ${fmtD(Math.max(...datas.map(l => l.fim)))}` : 'sem datas';
       const origem = ls.some(l => l.origem === 'apertado') ? `<span class="badge badge-warning" data-tip="Começaria antes do início do planejamento: os módulos foram apertados até o fim de vigência">apertado × ${num(ls[0].fatorAperto, 1)}</span>`
+        : rec ? `<span class="badge badge-danger" data-tip="Começaria ${rec.diasAtraso} dias úteis antes do início do planejamento: o trabalho desses dias é recuperado por pessoas a mais até o fim de vigência">${rec.diasAtraso} dias de atraso · +${rec.extras} ${rec.extras === 1 ? 'pessoa' : 'pessoas'}</span>`
         : ls.some(l => l.origem === 'antes do planejamento') ? '<span class="badge badge-danger">todo antes do planejamento</span>'
         : ls.some(l => l.origem === 'cronograma') ? '<span class="badge badge-success">datas do cronograma</span>' : ls.some(l => l.origem === 'manual') ? '<span class="badge badge-info">datas digitadas</span>' : '<span class="badge badge-warning">sem datas</span>';
-      const maxP = Math.max(0, ...ls.map(l => l.pessoas));
+      const maxP = Math.max(0, ...ls.map(l => l.pessoas)) + (rec ? rec.pessoas : 0);
       const rows = ls.map(l => {
         const m = l.modulo, k = `${p.id}-${m.id}`;
-        const datasCel = l.origem === 'cronograma' || l.origem === 'apertado' || l.origem === 'antes do planejamento'
+        const datasCel = l.origem === 'cronograma' || l.origem === 'apertado' || l.origem === 'antes do planejamento' || l.origem === 'atrasado'
           ? `<td class="c">${fmtD(l.ini)}</td><td class="c">${fmtD(l.fim)}</td>`
           : `<td class="c">${campoData(Calc.toIso(l.ini), `data-act="al-ini" data-p="${p.id}" data-m="${m.id}" data-k="ai-${k}" aria-label="Início"`, 'input-sm')}</td><td class="c">${campoData(Calc.toIso(l.fim), `data-act="al-fim" data-p="${p.id}" data-m="${m.id}" data-k="af-${k}" aria-label="Fim"`, 'input-sm')}</td>`;
         return `<tr><td><i class="sw" style="background:${Charts.corModulo(st, m.id)}"></i>${esc(m.nome)}</td>${datasCel}
           <td class="c">${l.diasModulo}</td>
           <td class="c">${pctIn(l.reap, `data-act="al-reap" data-p="${p.id}" data-m="${m.id}" data-k="ar-${k}"`, 'Reaproveitamento')}</td>
-          <td class="c strong">${num(l.esforco, 1)}</td><td class="c">${l.diasUteis || '—'}</td><td class="c strong">${l.diasUteis ? num(l.pessoas, 2) : '—'}</td></tr>`;
-      }).join('');
+          <td class="c strong">${num(l.esforco, 1)}${l.perdido > 0.05 ? `<small class="muted d-block" data-tip="Parte do módulo que caía antes do início do planejamento: foi para a recuperação">${num(l.perdido, 1)} na recuperação</small>` : ''}</td><td class="c">${l.diasUteis || '—'}</td><td class="c strong">${l.diasUteis ? num(l.pessoas, 2) : '—'}</td></tr>`;
+      }).join('') + (rec ? `<tr class="rec-row"><td><i class="sw" style="background:var(--red)"></i><b>Recuperação do atraso</b><small class="muted d-block">${rec.diasAtraso} dias úteis antes do planejamento</small></td><td class="c">${fmtD(rec.ini)}</td><td class="c">${fmtD(rec.fim)}</td><td class="c">—</td><td class="c">—</td>
+          <td class="c strong">${num(rec.esforco, 1)}</td><td class="c">${rec.diasUteis}</td><td class="c strong red">${num(rec.pessoas, 2)}<small class="d-block">${comoFicaRec(rec)}</small></td></tr>` : '');
       return `<details class="card det" data-det="${id}" ${aberto.has(id) ? 'open' : ''}><summary><span class="pdot" style="background:${p.cor}"></span><b>${esc(p.nome)}</b><span class="muted">${periodo}</span>${origem}<span class="sum-fte">${num(esf, 1)} pessoa-dias${maxP ? ` · até ${num(maxP, 1)} ${maxP < 1.05 && maxP > 0.95 ? 'pessoa' : 'pessoas'}` : ''}</span>${icon('chevronDown', 'chev')}</summary>
         <div class="apply-all"><span>Aplicar a todos os módulos deste projeto:</span>
           <span class="pct-in"><input class="input input-sm num-in" type="text" inputmode="decimal" autocomplete="off" min="0" max="100" step="5" placeholder="0" data-apply-r="${p.id}" aria-label="Reaproveitamento para todos"><i>%</i></span><button class="btn btn-sm" data-act="al-apply-r" data-p="${p.id}">Reaproveitamento</button></div>
@@ -379,7 +385,7 @@
         <div class="opt"><span class="opt-l">${icon('clock')}Horas de um dia de trabalho</span><input class="input input-sm hora-in" data-act="cfg-carga" data-k="cfg-carga" value="${fmtHoras(cfg.cargaDiaria)}" aria-label="Carga horária diária"></div>
         <div class="opt"><span class="opt-l">Esforço total dos projetos</span><b class="opt-v">${num(total, 1)} pessoa-dias</b></div>
       </div>
-      ${dica(`<b>Esforço</b> = dias exatos do módulo no projeto × (100% − reaproveitado). <b>Pessoas</b> = esforço ÷ dias úteis do período. Com as datas do cronograma, cada módulo ocupa cerca de <b>1 pessoa</b> enquanto dura, e os módulos de um projeto vêm um depois do outro. Projeto que começaria antes do início do planejamento é <b>apertado</b> até o fim de vigência e pede mais pessoas. <b>Reaproveitado</b> é a parte que já existe em outro projeto: 40% reaproveitado = o módulo pede 60% do esforço. Os dias úteis seguem a opção do cronograma (passo 3).`)}
+      ${dica(`<b>Esforço</b> = dias exatos do módulo no projeto × (100% − reaproveitado). <b>Pessoas</b> = esforço ÷ dias úteis do período. Com as datas do cronograma, cada módulo ocupa cerca de <b>1 pessoa</b> enquanto dura, e os módulos de um projeto vêm um depois do outro. Projeto que começaria antes do início do planejamento ganha uma linha de <b>recuperação do atraso</b>: o esforço dos dias que ficaram para trás, refeito por pessoas a mais até o fim de vigência. <b>Reaproveitado</b> é a parte que já existe em outro projeto: 40% reaproveitado = o módulo pede 60% do esforço. Os dias úteis seguem a opção do cronograma (passo 3).`)}
       <div class="row between mt-4 mb-2"><h2 class="sec-t m0">Projetos <small class="muted">${num(total, 1)} pessoa-dias no total</small></h2><span class="row gap-1"><button class="btn btn-sm btn-ghost" data-act="det-all" data-v="1">Abrir todos</button><button class="btn btn-sm btn-ghost" data-act="det-all" data-v="0">Fechar todos</button></span></div>
       <div class="col gap-2">${blocos || `<div class="card"><div class="empty">${icon('users')}<b>Nenhum projeto</b><span>Cadastre no <a href="#/projetos">passo 2</a>.</span></div></div>`}</div>
       <div class="card mt-4"><div class="card-head"><h3>Demandas do dia a dia</h3><button class="btn btn-sm btn-primary" data-act="dm-add">${icon('plus')}Nova demanda</button></div>
@@ -400,10 +406,12 @@
     const acima = M.filter(m => m.adicional > 0);
     const media = M.length ? M.reduce((s, m) => s + m.necessario, 0) / M.length : 0;
     const th = M.map(m => `<th class="c">${Charts.mesCurto(m.mes)}</th>`).join('');
-    const linhaProj = modoCap === 'projetos' ? cap.porProjeto.map(p => `<tr class="sub"><td><span class="pdot" style="background:${p.cor || '#46606F'}"></span>${esc(p.nome)}</td>${M.map(m => `<td class="c">${p.valores[m.mes] ? num(p.valores[m.mes], 1) : ''}</td>`).join('')}</tr>`).join('') : '';
+    const temRec = M.some(m => m.recuperacao > 0);
+    const corLeg = p => (p.recuperacao ? `background:repeating-linear-gradient(45deg, ${p.cor || '#46606F'} 0 3px, color-mix(in srgb, ${p.cor || '#46606F'} 35%, transparent) 3px 6px)` : `background:${p.cor || '#46606F'}`);
+    const linhaProj = modoCap === 'projetos' ? cap.porProjeto.map(p => `<tr class="sub"><td><span class="pdot" style="${corLeg(p)}"></span>${esc(p.nome)}</td>${M.map(m => `<td class="c">${p.valores[m.mes] ? num(p.valores[m.mes], 1) : ''}</td>`).join('')}</tr>`).join('') : '';
     const seg = `<div class="segmented" role="group"><button class="${modoCap === 'equipe' ? 'on' : ''}" data-act="cap-modo" data-v="equipe">Equipe atual × adicional</button><button class="${modoCap === 'projetos' ? 'on' : ''}" data-act="cap-modo" data-v="projetos">Por projeto</button></div>`;
     const legenda = modoCap === 'projetos'
-      ? `<div class="legend">${cap.porProjeto.map(p => `<span><i style="background:${p.cor || '#46606F'}"></i>${esc(p.nome)}</span>`).join('')}<span><i class="lg-line"></i>Equipe atual</span></div>`
+      ? `<div class="legend">${cap.porProjeto.map(p => `<span><i style="${corLeg(p)}"></i>${esc(p.nome)}</span>`).join('')}<span><i class="lg-line"></i>Equipe atual</span></div>`
       : '<div class="legend"><span><i style="background:color-mix(in srgb, var(--green) 16%, transparent);border:1px solid color-mix(in srgb, var(--green) 40%, transparent)"></i>Equipe atual (capacidade)</span><span><i style="background:var(--green)"></i>Necessário coberto pela equipe</span><span><i style="background:var(--red)"></i>FTE adicional</span><span><i class="lg-line dark"></i>FTE necessário</span></div>';
     return `${cabecalho('capacity', 'Capacity mensal', 'Em cada mês, soma as pessoas de todos os módulos e demandas ativos, pelos dias úteis em que cada um cai no mês, e compara com a equipe atual (FTE 4 = 4 pessoas). O que passa da equipe é o FTE adicional.',
       `<button class="btn" data-act="print">${icon('print')}Imprimir</button><button class="btn" data-act="excel">${icon('download')}Excel</button>`)}
@@ -416,6 +424,7 @@
       </div>
       ${opcoesPlanejamento()}
       ${avisoFora(cap)}
+      ${cardRecuperacao(Calc.alocacao(st).filter(l => l.tipo === 'Recuperacao'), true)}
       <div class="kpis mt-3">
         ${stat('Pessoas a mais no pico', int(cap.contratar), cap.contratar ? 'arredondado para cima: pessoas inteiras' : 'a equipe dá conta', cap.contratar ? 'red' : 'green')}
         ${stat('Pico de FTE necessário', pico && pico.necessario ? num(pico.necessario, 1) : '—', pico && pico.necessario ? Charts.mesCurto(pico.mes) : '')}
@@ -427,6 +436,7 @@
       <div class="card mt-3"><div class="card-head"><h3>Tabela mês a mês</h3><span class="hint">Mude o FTE atual de um mês direto na tabela.</span></div>
         <div class="table-wrap"><table class="table table-sm t-cap"><thead><tr><th>Métrica</th>${th}</tr></thead><tbody>
           <tr><td class="strong">FTE necessário</td>${M.map(m => `<td class="c strong">${num(m.necessario, 1)}</td>`).join('')}</tr>
+          ${temRec ? `<tr class="sub"><td>da recuperação de atraso</td>${M.map(m => `<td class="c ${m.recuperacao > 0 ? 'red' : 'muted'}">${m.recuperacao > 0 ? num(m.recuperacao, 1) : ''}</td>`).join('')}</tr>` : ''}
           ${linhaProj}
           <tr><td class="strong">FTE atual</td>${M.map(m => `<td class="c"><input class="input input-xs ${st.fteAtual[m.mes] != null ? 'mexido' : ''}" type="text" inputmode="decimal" autocomplete="off" min="0" step="0.5" data-act="fte-mes" data-mes="${m.mes}" data-k="fm-${m.mes}" value="${m.atual}" aria-label="FTE atual em ${Charts.mesCurto(m.mes)}"></td>`).join('')}</tr>
           <tr><td class="strong">FTE adicional</td>${M.map(m => `<td class="c ${m.adicional > 0 ? 'red strong' : 'muted'}">${num(m.adicional, 1)}</td>`).join('')}</tr>
@@ -438,13 +448,33 @@
   function opcoesPlanejamento() {
     const cfg = S().config;
     const lim = Calc.inicioPlanejamento(cfg);
-    const ap = cfg.antesDoInicio !== 'ignorar';
+    const modo = modoAntes(cfg);
+    const bt = (v, txt, tip) => `<button class="${modo === v ? 'on' : ''}" data-act="cfg-antes" data-v="${v}" data-tip="${tip}">${txt}</button>`;
     return `<div class="card card-pad opts mt-3">
       <div class="opt"><span class="opt-l">${icon('play')}Início do planejamento</span>${campoData(cfg.inicioPlanejamento, `data-act="cfg-iniplan" data-k="cfg-iniplan" aria-label="Início do planejamento"`, 'input-sm')}${cfg.inicioPlanejamento ? '' : `<small class="muted">vazio = ${fmtD(lim)} (1º mês da capacity)</small>`}</div>
       <div class="opt"><span class="opt-l">Projeto que começaria antes disso</span><div class="segmented" role="group">
-        <button class="${ap ? 'on' : ''}" data-act="cfg-antes" data-v="apertar" data-tip="O trabalho ainda não foi feito: os módulos são apertados entre o início do planejamento e o fim de vigência, com mais pessoas ao mesmo tempo">Apertar até o fim de vigência</button>
-        <button class="${ap ? '' : 'on'}" data-act="cfg-antes" data-v="ignorar" data-tip="O trabalho de antes já foi feito: só conta o que cai a partir do primeiro mês">Considerar já feito</button></div></div>
+        ${bt('recuperar', 'Recuperar com pessoas a mais', 'O cronograma continua igual. O trabalho dos dias que ficaram para trás é refeito por pessoas a mais, do início do planejamento até o fim de vigência, e aparece separado na linha do tempo')}
+        ${bt('apertar', 'Apertar os módulos', 'Os módulos são apertados entre o início do planejamento e o fim de vigência, na mesma ordem, com mais pessoas ao mesmo tempo')}
+        ${bt('ignorar', 'Considerar já feito', 'O trabalho de antes já foi feito: só conta o que cai a partir do início do planejamento')}</div></div>
     </div>`;
+  }
+  const modoAntes = cfg => (cfg.antesDoInicio === 'ignorar' || cfg.antesDoInicio === 'apertar' ? cfg.antesDoInicio : 'recuperar');
+  /** "1 pessoa por 30 dias + 1 por 20 dias" */
+  function comoFicaRec(r) {
+    const p = n => `${n} ${n === 1 ? 'pessoa' : 'pessoas'}`;
+    if (r.cheias && r.diasResto) return `${p(r.cheias)} por ${r.diasUteis} dias + 1 por ${r.diasResto} dias`;
+    if (r.cheias) return `${p(r.cheias)} por ${r.diasUteis} dias`;
+    return `1 pessoa por ${r.diasResto} dias`;
+  }
+  /** Quadro da recuperação de atraso (passos 3 e 5) */
+  function cardRecuperacao(recs, compacto) {
+    if (!recs.length) return '';
+    const total = recs.reduce((s, r) => s + r.extras, 0);
+    const rows = recs.map(r => `<tr><td><span class="pdot" style="background:${r.projeto.cor}"></span><b>${esc(r.projeto.nome)}</b><small class="muted d-block">começaria em ${fmtD(r.inicioCronograma)}</small></td><td class="c strong red">${r.diasAtraso}</td>
+      <td class="c">${fmtD(r.ini)} → ${fmtD(r.fim)}<small class="muted d-block">${r.diasUteis} dias úteis</small></td><td class="c">${num(r.esforco, 1)}</td><td class="c strong red">+${r.extras}<small class="muted d-block">${num(r.pessoas, 2)} FTE</small></td><td>${comoFicaRec(r)}</td></tr>`).join('');
+    return `<div class="card mt-3 card-rec"><div class="card-head"><h3>${icon('alert')}Recuperação de atraso</h3><span class="hint">${recs.length === 1 ? '1 projeto começa' : recs.length + ' projetos começam'} atrasado: ${total} ${total === 1 ? 'pessoa' : 'pessoas'} a mais no total dos projetos, para chegar no fim de vigência${compacto ? ', já somadas no FTE necessário' : ''}.</span></div>
+      <p class="hint card-hint">O fim de vigência não muda e o cronograma segue no ritmo normal. O trabalho dos dias que ficaram antes do início do planejamento é refeito em paralelo, até o fim de vigência: <b>pessoas a mais = esforço atrasado ÷ dias que sobram</b>, arredondado para cima.</p>
+      <div class="table-wrap"><table class="table table-sm"><thead><tr><th>Projeto</th><th class="c">Dias de atraso</th><th class="c">Período da recuperação</th><th class="c">Esforço atrasado (pessoa-dias)</th><th class="c">Pessoas a mais</th><th>Como montar</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
   }
   /** Projetos que começariam antes do planejamento */
   function projetosAntes(st) {
@@ -510,7 +540,7 @@
         <div class="card card-pad"><h3>Opções de cálculo</h3><dl class="cfg-list">
           <dt>Cronograma considera</dt><dd>${{ feriados: 'dias úteis + feriados', uteis: 'só dias úteis (feriados contam)', corridos: 'dias corridos' }[cfg.calendario]} · <a href="#/cronograma">mudar</a></dd>
           <dt>Módulo com menos de 1 dia</dt><dd>${cfg.menorQue1 === 'divide' ? 'divide o dia' : 'conta 1 dia inteiro'} · <a href="#/cronograma">mudar</a></dd>
-          <dt>Início do planejamento</dt><dd>${fmtD(Calc.inicioPlanejamento(cfg))} · projeto que começaria antes: ${cfg.antesDoInicio === 'ignorar' ? 'considerado já feito' : 'apertado até o fim de vigência'} · <a href="#/capacity">mudar</a></dd>
+          <dt>Início do planejamento</dt><dd>${fmtD(Calc.inicioPlanejamento(cfg))} · projeto que começaria antes: ${{ ignorar: 'considerado já feito', apertar: 'módulos apertados até o fim de vigência', recuperar: 'recuperado com pessoas a mais até o fim de vigência' }[modoAntes(cfg)]} · <a href="#/capacity">mudar</a></dd>
           <dt>Disponibilidade da equipe</dt><dd>${Math.round(Calc.disponibilidade(cfg) * 100)}% · <a href="#/capacity">mudar</a></dd>
           <dt>Dia de trabalho</dt><dd>${fmtHoras(cfg.cargaDiaria)} (converte as horas das demandas em pessoas) · <a href="#/alocacao">mudar</a></dd>
           <dt>Período da capacity</dt><dd>${cfg.meses} meses a partir de ${Charts.mesCurto(cfg.mesInicio)} · FTE atual ${num(cfg.fteAtualPadrao, 1)} · <a href="#/capacity">mudar</a></dd></dl>

@@ -923,6 +923,20 @@ details.man-s { margin-bottom: 8px; }
   .gantt-scroll { overflow: visible; }
 }
 
+/* Recuperação de atraso na linha do tempo */
+.g-perdido { fill: color-mix(in srgb, var(--text-3) 22%, transparent); stroke: var(--text-3); stroke-dasharray: 4 3; }
+.g-recup { fill: var(--red, #E60018); opacity: .88; }
+.g-mask { fill: var(--surface, #fff); opacity: .55; }
+.g-plan { stroke: var(--red, #E60018); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.g-rec-l { fill: var(--red, #E60018); font-style: italic; }
+.g-in.dark { fill: var(--text, #1f2937); }
+.legend i.lg-rec { background: repeating-linear-gradient(45deg, var(--red, #E60018) 0 3px, color-mix(in srgb, var(--red, #E60018) 35%, transparent) 3px 6px); }
+.legend i.lg-perdido { background: color-mix(in srgb, var(--text-3) 22%, transparent); border: 1px dashed color-mix(in srgb, var(--text-3) 60%, transparent); }
+.d-block { display: block; }
+.card-rec .card-head h3 { display: inline-flex; align-items: center; gap: 6px; color: var(--danger-500); }
+.card-rec .card-head h3 svg { width: 18px; height: 18px; }
+.rec-row td { background: color-mix(in srgb, var(--red) 6%, transparent); }
+
 </style>
 </head>
 <body>
@@ -1290,8 +1304,10 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
                  módulos em sequência, terminando no fim de vigência (DIATRABALHO.INTL)
    Alocação .... esforço do módulo = dias exatos do módulo no projeto × (1 − reaproveitamento), em pessoa-dias;
                  pessoas = esforço ÷ dias úteis do período (1 = uma pessoa o dia todo);
-                 projeto que começaria antes do planejamento: os módulos são apertados entre o início
-                 do planejamento e o fim de vigência (mais pessoas ao mesmo tempo);
+                 projeto que começaria antes do planejamento ("recuperar", padrão): o cronograma continua igual,
+                 o trabalho que caía antes do planejamento vira uma linha de Recuperação entre o início do
+                 planejamento e o fim de vigência (pessoas extras = esforço perdido ÷ dias que sobram);
+                 "apertar": os módulos são apertados entre o início do planejamento e o fim de vigência;
                  demandas: pessoas = horas por dia ÷ carga diária
    Capacity .... pessoas (FTE) no mês = soma, em cada linha, de pessoas × dias úteis da linha no mês
                  ÷ dias úteis do mês ÷ disponibilidade da equipe; adicional = máx(0, necessário − atual)
@@ -1450,16 +1466,39 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     };
   }
 
+  /** Recuperação de atraso: projeto que começaria antes do planejamento, com o cronograma mantido.
+      O esforço dos dias que ficaram para trás é refeito entre o início do planejamento e o fim de vigência,
+      por pessoas extras. null = não está atrasado. */
+  function atraso(cr, cal, limite) {
+    if (limite == null || cr.inicio == null || cr.inicio >= limite) return null;
+    const D = cr.fimUtil;
+    const diasAtraso = cal.networkdays(cr.inicio, Math.min(D, limite - 1));
+    if (D < limite) return { passado: true, diasAtraso };
+    const L0 = cal.workday(limite - 1, 1);
+    return { passado: false, diasAtraso, ini: L0, fim: D, dias: cal.networkdays(L0, D) };
+  }
+
+  /** Como montar as pessoas extras: n pessoas o período todo + 1 pessoa por parte dele */
+  function equipeRecuperacao(esforco, dias) {
+    if (!(esforco > 0) || !(dias > 0)) return { pessoas: 0, extras: 0, cheias: 0, diasResto: 0 };
+    const cheias = Math.floor(esforco / dias + 1e-9);
+    const diasResto = Math.ceil(esforco - cheias * dias - 1e-6);
+    return { pessoas: esforco / dias, extras: cheias + (diasResto > 0 ? 1 : 0), cheias, diasResto: Math.max(0, diasResto) };
+  }
+
   /** Todas as linhas da alocação: um projeto × módulo por linha, mais as demandas.
       Cada linha tem esforço (pessoa-dias) e "pessoas": quantas pessoas trabalham nela por dia útil do período. */
   function alocacao(state) {
     const cfg = state.config || {};
     const cal = calendar(cfg.calendario || 'uteis', state.feriados);
-    const limite = cfg.antesDoInicio === 'ignorar' ? null : inicioPlanejamento(cfg);
+    const modo = cfg.antesDoInicio === 'ignorar' ? 'ignorar' : cfg.antesDoInicio === 'apertar' ? 'apertar' : 'recuperar';
+    const limite = modo === 'ignorar' ? null : inicioPlanejamento(cfg);
     const linhas = [];
     (state.projetos || []).forEach(p => {
       const cr = cronograma(state, p);
-      const cp = comprimir(cr, cal, limite);
+      const cp = modo === 'apertar' ? comprimir(cr, cal, limite) : null;
+      const at = modo === 'recuperar' ? atraso(cr, cal, limite) : null;
+      let perdido = 0;
       cr.linhas.forEach((l, i) => {
         const modulo = l.modulo;
         const cfgMod = (p.modulos && p.modulos[modulo.id]) || {};
@@ -1472,12 +1511,28 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         const reap = Number(cfgMod.reap) || 0;
         // o esforço é o dia exato do módulo: o "mínimo de 1 dia" do cronograma só arruma a agenda, não cria trabalho
         const esforco = l.diasExatos * fatorReap(reap);
-        const H = ini != null && fim != null ? cal.networkdays(ini, fim) : 0;
+        let H = ini != null && fim != null ? cal.networkdays(ini, fim) : 0;
+        let pessoas = H > 0 ? esforco / H : 0, esf = esforco, perdeu = 0;
+        if (at && at.passado) { perdeu = esforco; ini = fim = null; H = 0; pessoas = 0; esf = 0; origem = 'antes do planejamento'; }
+        else if (at && ini != null && ini < at.ini) {
+          // a parte do módulo que caía antes do planejamento vai para a recuperação; o resto segue no ritmo normal
+          if (fim < at.ini) { perdeu = esforco; ini = fim = null; H = 0; esf = 0; }
+          else { const Hb = cal.networkdays(ini, at.ini - 1); perdeu = H > 0 ? (esforco * Hb) / H : 0; esf = esforco - perdeu; ini = at.ini; H = cal.networkdays(ini, fim); }
+          origem = 'atrasado';
+        }
+        perdido += perdeu;
         linhas.push({
-          tipo: 'Etapa', projeto: p, modulo, ini, fim, reap, diasModulo: l.diasUteis, esforco, diasUteis: H, origem,
-          fatorAperto: cp && !cp.passado ? cp.fator : null, pessoas: H > 0 ? esforco / H : 0,
+          tipo: 'Etapa', projeto: p, modulo, ini, fim, reap, diasModulo: l.diasUteis, esforco: esf, esforcoTotal: esforco, perdido: perdeu, diasUteis: H, origem,
+          fatorAperto: cp && !cp.passado ? cp.fator : null, pessoas: esf > 0 && H > 0 ? pessoas : 0,
         });
       });
+      if (at && !at.passado && perdido > 0) {
+        const eq = equipeRecuperacao(perdido, at.dias);
+        linhas.push({
+          tipo: 'Recuperacao', projeto: p, ini: at.ini, fim: at.fim, esforco: perdido, diasUteis: at.dias, origem: 'recuperação',
+          pessoas: eq.pessoas, extras: eq.extras, cheias: eq.cheias, diasResto: eq.diasResto, diasAtraso: at.diasAtraso, inicioCronograma: cr.inicio,
+        });
+      }
     });
     (state.demandas || []).forEach(d => {
       const ini = toDay(d.inicio), fim = toDay(d.fim);
@@ -1531,19 +1586,20 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     const porProjeto = new Map();
     const rows = lista.map(ym => {
       const lim = limitesMes(ym);
-      let total = 0;
+      let total = 0, recup = 0;
       linhas.forEach(l => {
         const v = fteNoMes(l, lim, cal) / disp;
         if (!v) return;
         total += v;
-        const key = l.tipo === 'Demanda' ? 'demanda:' + (l.demanda.nome || 'Demandas') : 'projeto:' + l.projeto.id;
-        if (!porProjeto.has(key)) porProjeto.set(key, { key, nome: l.tipo === 'Demanda' ? (l.demanda.nome || 'Demandas') : l.projeto.nome, tipo: l.tipo, cor: l.projeto && l.projeto.cor, valores: {} });
+        if (l.tipo === 'Recuperacao') recup += v;
+        const key = l.tipo === 'Demanda' ? 'demanda:' + (l.demanda.nome || 'Demandas') : (l.tipo === 'Recuperacao' ? 'recuperacao:' : 'projeto:') + l.projeto.id;
+        if (!porProjeto.has(key)) porProjeto.set(key, { key, nome: l.tipo === 'Demanda' ? (l.demanda.nome || 'Demandas') : l.tipo === 'Recuperacao' ? `Recuperação: ${l.projeto.nome}` : l.projeto.nome, tipo: l.tipo, cor: l.projeto && l.projeto.cor, recuperacao: l.tipo === 'Recuperacao', valores: {} });
         const e = porProjeto.get(key);
         e.valores[ym] = (e.valores[ym] || 0) + v;
       });
       const atualRaw = state.fteAtual && state.fteAtual[ym];
       const atual = atualRaw != null && atualRaw !== '' ? Number(atualRaw) : (isNaN(padrao) ? 0 : padrao);
-      return { mes: ym, necessario: total, atual, adicional: Math.max(0, total - atual) };
+      return { mes: ym, necessario: total, recuperacao: recup, atual, adicional: Math.max(0, total - atual) };
     });
     // Esforço que não aparece no gráfico: fora dos meses escolhidos, sem datas ou todo antes do planejamento
     const ini = limitesMes(lista[0]).ini, fim = limitesMes(lista[lista.length - 1]).fim;
@@ -1593,7 +1649,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
   const Calc = {
     toDay, toIso, weekday, calendar, round0, diasModulo, modulosDoProjeto, resumoModulos,
-    cronograma, alocacao, cargaDiaria, fatorReap, inicioPlanejamento, comprimir, disponibilidade, capacity, meses, limitesMes, fteNoMes, pascoa, feriadosSP,
+    cronograma, alocacao, cargaDiaria, fatorReap, inicioPlanejamento, comprimir, atraso, equipeRecuperacao, disponibilidade, capacity, meses, limitesMes, fteNoMes, pascoa, feriadosSP,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Calc;
   else root.Calc = Calc;
@@ -1666,7 +1722,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     calendario: 'uteis',          // 'feriados' | 'uteis' | 'corridos'  (Cronograma C3: Sim = feriados, Não = uteis)
     menorQue1: 'inteiro',         // 'inteiro' | 'divide'                 (Cronograma C4)
     inicioPlanejamento: '',       // vazio = 1º dia do mês inicial da capacity
-    antesDoInicio: 'apertar',     // 'apertar' (até o fim de vigência) | 'ignorar' (já feito)
+    antesDoInicio: 'recuperar',   // 'recuperar' (pessoas extras até o fim de vigência) | 'apertar' (módulos apertados) | 'ignorar' (já feito)
     disponibilidade: 1,           // parte do tempo da equipe que vai para projetos e demandas
     cargaDiaria: 7.75,            // horas de um dia de trabalho (7:45): converte as horas das demandas em pessoas
     mesInicio: '',
@@ -1677,7 +1733,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   function vazio() {
     const hoje = new Date();
     return {
-      versao: 2,
+      versao: 3,
       config: Object.assign({}, CONFIG_PADRAO, { mesInicio: `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}` }),
       modulos: [], projetos: [], demandas: [], feriados: [], nomesFeriados: {}, fteAtual: {},
     };
@@ -1689,6 +1745,9 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     s = Object.assign(base, s || {});
     s.config = Object.assign({}, CONFIG_PADRAO, base.config.mesInicio ? { mesInicio: base.config.mesInicio } : {}, s.config || {});
     if (!s.config.mesInicio) s.config.mesInicio = base.config.mesInicio;
+    // versão 1.5: a recuperação de atraso passou a ser o padrão no lugar de "apertar"
+    if ((Number(s.versao) || 2) < 3 && s.config.antesDoInicio === 'apertar') s.config.antesDoInicio = 'recuperar';
+    s.versao = 3;
     s.modulos = (s.modulos || []).map(m => ({ id: m.id || uid('m'), nome: m.nome || 'Módulo', ativo: m.ativo !== false, itens: (m.itens || []).map(it => ({ id: it.id || uid('i'), nome: it.nome || '', dias: it.dias === '' || it.dias == null ? '' : Number(it.dias) })) }));
     s.projetos = (s.projetos || []).map((p, i) => ({
       id: p.id || uid('p'), nome: p.nome || `Projeto ${i + 1}`, dias: p.dias === '' || p.dias == null ? '' : Number(p.dias),
@@ -1791,8 +1850,11 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   const TRI = m => `T${Math.floor(m / 3) + 1}`;
 
   /** Nomes à esquerda fixos; o desenho rola na horizontal quando a escala não cabe */
-  function gantt(state, crs, { hoje = Calc.toDay(new Date().toISOString()), escala = 'meses' } = {}) {
+  function gantt(state, crs, { hoje = Calc.toDay(new Date().toISOString()), escala = 'meses', recuperacao = null } = {}) {
     const rows = crs.filter(c => c.inicio != null);
+    // uma linha por projeto e, embaixo do projeto atrasado, a linha da recuperação
+    const recDe = cr => recuperacao && recuperacao.get(cr.projeto.id);
+    const itens = rows.flatMap(cr => (recDe(cr) ? [{ cr }, { cr, rec: recDe(cr) }] : [{ cr }]));
     if (!rows.length) return '';
     const E = ESCALAS[escala] || ESCALAS.meses;
     let min = Math.min(...rows.map(r => r.inicio)), max = Math.max(...rows.map(r => r.fimUtil));
@@ -1805,7 +1867,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     max = Math.round(Date.UTC(d1.getUTCFullYear(), m1 + 1, 0) / 864e5);
     const dias = max - min + 1;
     const ROW = 34, TOP = 46, LBL = 220;
-    const H = TOP + rows.length * ROW + 12;
+    const H = TOP + itens.length * ROW + 12;
     const PLOT = E.pxDia ? Math.max(600, Math.round(dias * E.pxDia)) : 1000;
     const x = d => ((d - min) / dias) * PLOT;
     const nMeses = (d1.getUTCFullYear() - d0.getUTCFullYear()) * 12 + m1 - m0 + 1;
@@ -1840,8 +1902,29 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       }
     }
     let lbl = '';
-    rows.forEach((cr, i) => {
+    const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+    itens.forEach(({ cr, rec }, i) => {
       const y = TOP + i * ROW;
+      if (rec) {
+        // tempo perdido (antes do planejamento) e a recuperação até o fim de vigência, numa linha separada
+        lbl += `<text x="${LBL - 12}" y="${y + ROW / 2 + 4}" text-anchor="end" class="g-label g-rec-l">↳ Recuperação</text>`;
+        p += `<line x1="0" x2="${PLOT}" y1="${y + ROW}" y2="${y + ROW}" class="g-row"/>`;
+        const xa = x(rec.inicioCronograma), xb = x(rec.ini), xc = x(rec.fim + 1);
+        const tipA = `${cr.projeto.nome}: ${plural(rec.diasAtraso, 'dia útil', 'dias úteis')} do cronograma caíam antes do início do planejamento (${fmtD(rec.inicioCronograma)} a ${fmtD(rec.ini - 1)}). O trabalho desses dias precisa ser recuperado até o fim de vigência.`;
+        p += `<rect x="${xa}" y="${y + 9}" width="${Math.max(1.5, xb - xa - .6)}" height="${ROW - 18}" rx="2" class="g-perdido" data-tip="${esc(tipA)}"/>`;
+        const txtA = `${rec.diasAtraso} dias de atraso`;
+        if (xb - xa > txtA.length * 6 + 10) p += `<text x="${xa + 5}" y="${y + ROW / 2 + 4}" class="g-in dark" pointer-events="none">${esc(txtA)}</text>`;
+        const comoFica = rec.cheias && rec.diasResto ? `${plural(rec.cheias, 'pessoa', 'pessoas')} por ${rec.diasUteis} dias + 1 por ${rec.diasResto} dias`
+          : rec.cheias ? `${plural(rec.cheias, 'pessoa', 'pessoas')} por ${rec.diasUteis} dias` : `1 pessoa por ${rec.diasResto} dias`;
+        const tipR = `Recuperação de ${cr.projeto.nome}: ${num(rec.esforco, 1)} pessoa-dias em ${rec.diasUteis} dias úteis (${fmtD(rec.ini)} a ${fmtD(rec.fim)}), sem mudar o fim de vigência. ${plural(rec.extras, 'pessoa a mais', 'pessoas a mais')}: ${comoFica}.`;
+        const wr = Math.max(1.5, xc - xb - .6);
+        p += `<rect x="${xb}" y="${y + 7}" width="${wr}" height="${ROW - 14}" rx="2" class="g-recup" data-tip="${esc(tipR)}"/>`;
+        const txtR = rec.cheias ? `+${plural(rec.extras, 'pessoa', 'pessoas')} · ${comoFica}` : `+1 pessoa por ${rec.diasResto} dias`, txtC = `+${rec.extras}`;
+        if (wr > txtR.length * 6.2 + 10) p += `<text x="${xb + 5}" y="${y + ROW / 2 + 4}" class="g-in" pointer-events="none">${esc(txtR)}</text>`;
+        else if (wr > 26) p += `<text x="${xb + 4}" y="${y + ROW / 2 + 4}" class="g-in" pointer-events="none">${esc(txtC)}</text>`;
+        p += `<line x1="${xb}" x2="${xb}" y1="${y - ROW + 4}" y2="${y + ROW - 4}" class="g-plan"/>`;
+        return;
+      }
       lbl += `<text x="${LBL - 12}" y="${y + ROW / 2 + 4}" text-anchor="end" class="g-label">${esc(cr.projeto.nome.length > 30 ? cr.projeto.nome.slice(0, 29) + '…' : cr.projeto.nome)}</text>`;
       p += `<line x1="0" x2="${PLOT}" y1="${y + ROW}" y2="${y + ROW}" class="g-row"/>`;
       cr.linhas.forEach(l => {
@@ -1854,6 +1937,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         const nome = l.modulo.nome;
         if (E.pxDia && w > nome.length * 6.2 + 10) p += `<text x="${x1 + 5}" y="${y + ROW / 2 + 4}" class="g-in" pointer-events="none">${esc(nome)}</text>`;
       });
+      const rc = recDe(cr);
+      if (rc) p += `<rect x="${x(rc.inicioCronograma)}" y="${y + 5}" width="${Math.max(0, x(rc.ini) - x(rc.inicioCronograma))}" height="${ROW - 10}" class="g-mask" pointer-events="none"/>`;
       const xf = x(cr.fimUtil + 1);
       p += `<path d="M${xf} ${y + 4} l5 5 -5 5 -5 -5z" class="g-ms" data-tip="${esc(`Fim de vigência de ${cr.projeto.nome}: ${fmtD(cr.fimVigencia)}${cr.fimVigencia !== cr.fimUtil ? ` (último dia útil: ${fmtD(cr.fimUtil)})` : ''}`)}"/>`;
     });
@@ -1883,6 +1968,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     const y = v => T + PH - (v / vmax) * PH;
     const bw = PW / M.length;
     let s = `<svg class="capchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="FTE por mês">`;
+    // recuperação de atraso: mesma cor do projeto, listrada
+    if (serie) s += `<defs>${serie.map((p, k) => (p.recuperacao ? `<pattern id="cap-rec-${k}" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="${p.cor || '#46606F'}" opacity=".35"/><rect width="3" height="6" fill="${p.cor || '#46606F'}"/></pattern>` : '')).join('')}</defs>`;
     for (let v = 0; v <= vmax + 1e-9; v += passoY) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="c-grid"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" class="c-axis">${num(v, passoY < 1 ? 1 : 0)}</text>`;
     M.forEach((m, i) => {
       const x0 = L + i * bw + bw * 0.16, w = bw * 0.68;
@@ -1891,7 +1978,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         serie.forEach((p, k) => {
           const v = p.valores[m.mes] || 0;
           if (!v) return;
-          s += `<rect x="${x0}" y="${y(acc + v)}" width="${w}" height="${Math.max(0, y(acc) - y(acc + v))}" fill="${p.cor || PALETA[k % PALETA.length]}" data-tip="${esc(`${p.nome} · ${mesCurto(m.mes)}: ${num(v, 2)} FTE`)}"/>`;
+          s += `<rect x="${x0}" y="${y(acc + v)}" width="${w}" height="${Math.max(0, y(acc) - y(acc + v))}" fill="${p.recuperacao ? `url(#cap-rec-${k})` : p.cor || PALETA[k % PALETA.length]}" data-tip="${esc(`${p.nome} · ${mesCurto(m.mes)}: ${num(v, 2)} FTE`)}"/>`;
           acc += v;
         });
         // equipe atual como marca horizontal
@@ -2450,10 +2537,11 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     let ultimo = null;
     linhas.forEach(l => {
       const grupo = l.tipo === 'Demanda' ? (l.demanda.nome || 'Demandas') : l.projeto.nome;
+      const rec = l.tipo === 'Recuperacao';
       if (grupo !== ultimo) { P.push([c(grupo, 'grupo'), c(l.tipo === 'Demanda' ? 'Demanda' : 'Projeto', 'grupo'), ...Array.from({ length: 10 }, () => c('', 'grupo'))]); ultimo = grupo; }
       const dem = l.tipo === 'Demanda';
-      P.push([c(grupo, 'cell'), c(l.tipo, 'cell'), c(dem ? l.demanda.jornada : l.modulo.nome, 'cell'), c(Number(l.reap) || 0, 'pct'),
-        c(serial(l.ini), 'data'), c(serial(l.fim), 'data'), c(dem ? '' : l.diasModulo, 'num'), c(dem ? (l.horas || 0) / 24 : '', 'hora'), c(l.esforco, 'dec1'), c(l.diasUteis, 'num'), c(l.pessoas, 'dec3'), c(l.origem, 'cell')]);
+      P.push([c(grupo, 'cell'), c(rec ? 'Recuperação' : l.tipo, 'cell'), c(dem ? l.demanda.jornada : rec ? `Recuperação do atraso (${l.diasAtraso} dias): ${l.extras} pessoa(s) a mais` : l.modulo.nome, 'cell'), c(Number(l.reap) || 0, 'pct'),
+        c(serial(l.ini), 'data'), c(serial(l.fim), 'data'), c(dem || rec ? '' : l.diasModulo, 'num'), c(dem ? (l.horas || 0) / 24 : '', 'hora'), c(l.esforco, 'dec1'), c(l.diasUteis, 'num'), c(l.pessoas, 'dec3'), c(l.origem, 'cell')]);
     });
     sheets.push({ name: 'Projetos', tab: '#65A518', cols: [30, 10, 30, 13, 12, 12, 12, 11, 14, 14, 10, 16], rows: P, freeze: { row: 4 } });
 
@@ -2579,7 +2667,8 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     { id: 'capacity', grupo: 'passos', titulo: 'Passo 5 · Capacity mensal', html: `
       <ul>
         <li>Escolha o <b>primeiro mês</b>, a <b>quantidade de meses</b> e o <b>FTE atual</b> (a equipe de hoje). Para um mês diferente, mude direto na linha <b>FTE atual</b> da tabela (fica destacado); <b>Limpar ajustes por mês</b> desfaz.</li>
-        <li><b>Disponibilidade da equipe</b> (%), <b>início do planejamento</b> (vazio = 1º dia do primeiro mês) e o que fazer com <b>projeto que começaria antes</b> dele: apertar até o fim de vigência ou considerar já feito.</li>
+        <li><b>Disponibilidade da equipe</b> (%), <b>início do planejamento</b> (vazio = 1º dia do primeiro mês) e o que fazer com <b>projeto que começaria antes</b> dele: <b>recuperar com pessoas a mais</b> (padrão), apertar os módulos ou considerar já feito.</li>
+        <li><b>Recuperação de atraso</b> (padrão): o cronograma e o fim de vigência não mudam. Os dias do cronograma que caíam antes do início do planejamento são o <b>atraso</b>; o esforço deles é refeito em paralelo, do início do planejamento até o fim de vigência. <b>Pessoas a mais = esforço atrasado ÷ dias que sobram</b>, arredondado para cima. Exemplo: 50 dias de atraso e 30 dias até o fim de vigência = 50 ÷ 30 = 1,67, ou seja, <b>2 pessoas a mais</b> (uma pelos 30 dias e outra por 20 dias), além da pessoa que segue o cronograma. A linha do tempo mostra, embaixo do projeto, os dias de atraso (cinza) e a recuperação (vermelho); o quadro <b>Recuperação de atraso</b> aparece nos passos 3 e 5, e a capacity soma a recuperação no FTE necessário, com uma linha separada na tabela.</li>
         <li>Indicadores: pessoas a mais no pico, pico de FTE necessário, maior FTE adicional, meses acima da equipe e média.</li>
         <li>Gráfico <b>Equipe atual × adicional</b> (verde-claro = equipe atual, verde = o necessário que a equipe cobre, vermelho = o que falta, linha = FTE necessário) ou <b>Por projeto</b> (quanto cada projeto e demanda pesa em cada mês, com a equipe atual marcada).</li>
         <li>A tabela mês a mês traz FTE necessário, atual e adicional (e, no modo Por projeto, uma linha por projeto).</li>
@@ -2615,7 +2704,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
         <li><b>Pessoas</b> = esforço ÷ dias úteis do período. Ex.: 6 pessoa-dias em 10 dias úteis = 0,6 pessoa.</li>
         <li><b>Demandas</b>: pessoas = horas por dia ÷ horas de um dia de trabalho (7:45), × (100% − reaproveitado).</li>
         <li><b>Premissa do cronograma:</b> cada módulo é feito por 1 pessoa, um depois do outro, terminando no fim de vigência. Por isso um projeto de 120 dias começa cerca de 6 meses antes do fim.</li>
-        <li><b>Projeto que começaria antes do início do planejamento</b>: com <i>Apertar até o fim de vigência</i> (padrão), os módulos ficam na mesma ordem e proporção entre o início do planejamento e o fim de vigência, e cada um pede mais pessoas. Ex.: 20 dias de trabalho em 10 dias úteis = 2 pessoas. Com <i>Considerar já feito</i>, o trabalho de antes sai da conta.</li>
+        <li><b>Projeto que começaria antes do início do planejamento</b>: com <i>Recuperar com pessoas a mais</i> (padrão), os módulos seguem as datas do cronograma a partir do início do planejamento; o esforço que caía antes vira a linha <b>Recuperação do atraso</b>, de pessoas = esforço atrasado ÷ dias úteis do início do planejamento até o fim de vigência. Ex.: 50 pessoa-dias atrasados em 30 dias = 1,67 FTE, ou 2 pessoas a mais (uma por 30 dias e outra por 20). Com <i>Apertar os módulos</i>, os módulos ficam na mesma ordem e proporção entre o início do planejamento e o fim de vigência, e cada um pede mais pessoas. Ex.: 20 dias de trabalho em 10 dias úteis = 2 pessoas. Com <i>Considerar já feito</i>, o trabalho de antes sai da conta.</li>
         <li>Por que mudou na versão 1.1: a planilha multiplicava <i>horas por dia × dias do período</i> em cada módulo. Quando os módulos de um projeto tinham o mesmo período (o projeto inteiro), cada um contava como uma pessoa o tempo todo. Um projeto com 14 módulos pedia 12 pessoas. Agora o esforço vem dos dias da Tese e não cresce com o tamanho do período.</li>
       </ul>` },
     { id: 'calc-capacity', grupo: 'calculo', titulo: 'Capacity mensal', html: `
@@ -2662,6 +2751,11 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
+    { versao: '1.5', data: '2026-12-16', titulo: 'Recuperação de atraso', itens: [
+      { tipo: 'novo', secao: 'capacity', texto: 'Projeto que começaria antes do início do planejamento ganha a recuperação de atraso: o cronograma segue igual e o esforço dos dias atrasados é refeito por pessoas a mais até o fim de vigência (ex.: 50 dias de atraso em 30 dias = 2 pessoas a mais, uma por 30 dias e outra por 20).' },
+      { tipo: 'novo', secao: 'cronograma', texto: 'A linha do tempo mostra a recuperação numa linha separada embaixo do projeto: dias de atraso em cinza e pessoas a mais em vermelho. Quadro "Recuperação de atraso" nos passos 3 e 5 e linha própria na tabela da capacity.' },
+      { tipo: 'melhoria', secao: 'capacity', texto: 'Recuperar com pessoas a mais passa a ser o padrão. Apertar os módulos e considerar já feito continuam como opção.' },
+    ] },
     { versao: '1.4', data: '2026-12-15', titulo: 'Linha do tempo com escala e botões no fim das listas', itens: [
       { tipo: 'melhoria', secao: 'cronograma', texto: 'Linha do tempo com escala à escolha: Caber na tela, Trimestres, Meses (padrão) ou Semanas. Os meses não ficam mais espremidos: a linha rola para o lado, com os nomes dos projetos fixos.' },
       { tipo: 'melhoria', secao: 'onde-fica', texto: 'Módulos, Projetos e Demandas têm o botão de adicionar também no fim da lista, para não precisar subir a tela a cada item novo.' },
@@ -3054,6 +3148,8 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     const st = S();
     const crs = st.projetos.map(p => Calc.cronograma(st, p));
     const ok = crs.filter(c => c.inicio != null);
+    const recs = Calc.alocacao(st).filter(l => l.tipo === 'Recuperacao');
+    const recMap = new Map(recs.map(r => [r.projeto.id, r]));
     const ini = ok.length ? Math.min(...ok.map(c => c.inicio)) : null;
     const fim = ok.length ? Math.max(...ok.map(c => c.fimUtil)) : null;
     const meio = crs.reduce((s, c) => s + c.linhas.filter(l => l.observacao).length, 0);
@@ -3070,16 +3166,17 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     return `${cabecalho('cronograma', 'Cronograma calculado', 'Todo o planejamento sai daqui: cada módulo ocupa os seus dias, em sequência, e o último termina no fim de vigência. Mude as opções e veja o cronograma se refazer na hora.',
       `<button class="btn" data-act="print">${icon('print')}Imprimir</button><button class="btn" data-act="excel">${icon('download')}Excel</button>`)}
       ${opcoesCalculo()}
-      ${(() => { const a = projetosAntes(st); if (!a.length) return ''; const ap = st.config.antesDoInicio !== 'ignorar';
-        return dica(`<b>${a.length === 1 ? '1 projeto começaria' : a.length + ' projetos começariam'} antes do início do planejamento (${fmtD(Calc.inicioPlanejamento(st.config))}):</b> ${a.map(c => `${esc(c.projeto.nome)} (${fmtD(c.inicio)})`).join(', ')}. ${ap ? 'Na alocação e na capacity, os módulos deles são <b>apertados</b> até o fim de vigência, com mais pessoas ao mesmo tempo.' : 'Na capacity, o trabalho de antes é considerado <b>já feito</b>.'} Mude isso no <a href="#/capacity">passo 5</a>.`, 'warn'); })()}
+      ${(() => { const a = projetosAntes(st); if (!a.length) return ''; const modo = modoAntes(st.config);
+        return dica(`<b>${a.length === 1 ? '1 projeto começaria' : a.length + ' projetos começariam'} antes do início do planejamento (${fmtD(Calc.inicioPlanejamento(st.config))}):</b> ${a.map(c => `${esc(c.projeto.nome)} (${fmtD(c.inicio)})`).join(', ')}. ${modo === 'recuperar' ? 'O cronograma continua igual e o trabalho dos dias que ficaram para trás vira uma <b>recuperação</b>, com pessoas a mais até o fim de vigência (veja abaixo e na linha do tempo).' : modo === 'apertar' ? 'Na alocação e na capacity, os módulos deles são <b>apertados</b> até o fim de vigência, com mais pessoas ao mesmo tempo.' : 'Na capacity, o trabalho de antes é considerado <b>já feito</b>.'} Mude isso no <a href="#/capacity">passo 5</a>.`, 'warn'); })()}
       <div class="kpis mt-3">${stat('Projetos no cronograma', `${ok.length}<small>/${crs.length}</small>`, crs.length - ok.length ? `${crs.length - ok.length} sem fim de vigência ou dias` : 'todos calculados')}
         ${stat('Primeiro início', fmtD(ini), ini != null ? 'o projeto que começa antes' : '')}
         ${stat('Último fim', fmtD(fim), fim != null ? 'o fim de vigência mais distante' : '')}
         ${stat('Módulos com menos de 1 dia', int(meio), st.config.menorQue1 === 'divide' ? 'dividem o dia com o vizinho' : 'contados como 1 dia inteiro', meio ? 'amber' : '')}</div>
       ${ok.length ? `<div class="card card-pad mt-3"><div class="card-title"><div><h3>Linha do tempo</h3><span class="hint">Passe o mouse numa barra para ver as datas do módulo. ◆ = fim de vigência. Nas escalas maiores, role para os lados.</span></div>
           <div class="gantt-tools"><span class="opt-l">Escala</span><div class="segmented" role="group">${Object.entries(Charts.ESCALAS).map(([k, e]) => `<button class="${escalaGantt() === k ? 'on' : ''}" data-act="gantt-escala" data-v="${k}">${e.nome}</button>`).join('')}</div></div></div>
-        ${Charts.gantt(st, ok, { escala: escalaGantt() })}${Charts.legendaModulos(st, new Set(ok.flatMap(c => c.linhas.map(l => l.modulo.id))))}</div>`
+        ${Charts.gantt(st, ok, { escala: escalaGantt(), recuperacao: recMap })}${Charts.legendaModulos(st, new Set(ok.flatMap(c => c.linhas.map(l => l.modulo.id))))}${recs.length ? '<div class="legend"><span><i class="lg-perdido"></i>Dias de atraso (antes do início do planejamento)</span><span><i style="background:var(--red)"></i>Recuperação: pessoas a mais até o fim de vigência</span></div>' : ''}</div>`
         : `<div class="card mt-3"><div class="empty">${icon('gantt')}<b>Nada para mostrar ainda</b><span>Informe os dias úteis e o fim de vigência dos projetos no <a href="#/projetos">passo 2</a>.</span></div></div>`}
+      ${cardRecuperacao(recs)}
       <div class="card mt-3"><div class="card-head"><h3>Resumo por projeto</h3></div><div class="table-wrap"><table class="table table-sm">
         <thead><tr><th>Projeto</th><th class="c">Dias úteis</th><th class="c">Fim de vigência</th><th class="c">Fim (dia útil)</th><th class="c">Início</th><th class="c">Dias no cronograma</th></tr></thead><tbody>${resumo}</tbody></table></div></div>
       ${ok.length ? `<div class="row between mt-4 mb-2"><h2 class="sec-t m0">Módulos de cada projeto</h2><span class="row gap-1"><button class="btn btn-sm btn-ghost" data-act="det-all" data-v="1">Abrir todos</button><button class="btn btn-sm btn-ghost" data-act="det-all" data-v="0">Fechar todos</button></span></div><div class="col gap-2">${detalhes}</div>` : ''}
@@ -3097,23 +3194,26 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       const ls = etapas.filter(l => l.projeto === p);
       if (!ls.length) return '';
       const id = 'al-' + p.id;
-      const esf = ls.reduce((s, l) => s + l.esforco, 0);
+      const rec = linhas.find(l => l.tipo === 'Recuperacao' && l.projeto === p);
+      const esf = ls.reduce((s, l) => s + l.esforco, 0) + (rec ? rec.esforco : 0);
       const datas = ls.filter(l => l.ini != null);
       const periodo = datas.length ? `${fmtD(Math.min(...datas.map(l => l.ini)))} → ${fmtD(Math.max(...datas.map(l => l.fim)))}` : 'sem datas';
       const origem = ls.some(l => l.origem === 'apertado') ? `<span class="badge badge-warning" data-tip="Começaria antes do início do planejamento: os módulos foram apertados até o fim de vigência">apertado × ${num(ls[0].fatorAperto, 1)}</span>`
+        : rec ? `<span class="badge badge-danger" data-tip="Começaria ${rec.diasAtraso} dias úteis antes do início do planejamento: o trabalho desses dias é recuperado por pessoas a mais até o fim de vigência">${rec.diasAtraso} dias de atraso · +${rec.extras} ${rec.extras === 1 ? 'pessoa' : 'pessoas'}</span>`
         : ls.some(l => l.origem === 'antes do planejamento') ? '<span class="badge badge-danger">todo antes do planejamento</span>'
         : ls.some(l => l.origem === 'cronograma') ? '<span class="badge badge-success">datas do cronograma</span>' : ls.some(l => l.origem === 'manual') ? '<span class="badge badge-info">datas digitadas</span>' : '<span class="badge badge-warning">sem datas</span>';
-      const maxP = Math.max(0, ...ls.map(l => l.pessoas));
+      const maxP = Math.max(0, ...ls.map(l => l.pessoas)) + (rec ? rec.pessoas : 0);
       const rows = ls.map(l => {
         const m = l.modulo, k = `${p.id}-${m.id}`;
-        const datasCel = l.origem === 'cronograma' || l.origem === 'apertado' || l.origem === 'antes do planejamento'
+        const datasCel = l.origem === 'cronograma' || l.origem === 'apertado' || l.origem === 'antes do planejamento' || l.origem === 'atrasado'
           ? `<td class="c">${fmtD(l.ini)}</td><td class="c">${fmtD(l.fim)}</td>`
           : `<td class="c">${campoData(Calc.toIso(l.ini), `data-act="al-ini" data-p="${p.id}" data-m="${m.id}" data-k="ai-${k}" aria-label="Início"`, 'input-sm')}</td><td class="c">${campoData(Calc.toIso(l.fim), `data-act="al-fim" data-p="${p.id}" data-m="${m.id}" data-k="af-${k}" aria-label="Fim"`, 'input-sm')}</td>`;
         return `<tr><td><i class="sw" style="background:${Charts.corModulo(st, m.id)}"></i>${esc(m.nome)}</td>${datasCel}
           <td class="c">${l.diasModulo}</td>
           <td class="c">${pctIn(l.reap, `data-act="al-reap" data-p="${p.id}" data-m="${m.id}" data-k="ar-${k}"`, 'Reaproveitamento')}</td>
-          <td class="c strong">${num(l.esforco, 1)}</td><td class="c">${l.diasUteis || '—'}</td><td class="c strong">${l.diasUteis ? num(l.pessoas, 2) : '—'}</td></tr>`;
-      }).join('');
+          <td class="c strong">${num(l.esforco, 1)}${l.perdido > 0.05 ? `<small class="muted d-block" data-tip="Parte do módulo que caía antes do início do planejamento: foi para a recuperação">${num(l.perdido, 1)} na recuperação</small>` : ''}</td><td class="c">${l.diasUteis || '—'}</td><td class="c strong">${l.diasUteis ? num(l.pessoas, 2) : '—'}</td></tr>`;
+      }).join('') + (rec ? `<tr class="rec-row"><td><i class="sw" style="background:var(--red)"></i><b>Recuperação do atraso</b><small class="muted d-block">${rec.diasAtraso} dias úteis antes do planejamento</small></td><td class="c">${fmtD(rec.ini)}</td><td class="c">${fmtD(rec.fim)}</td><td class="c">—</td><td class="c">—</td>
+          <td class="c strong">${num(rec.esforco, 1)}</td><td class="c">${rec.diasUteis}</td><td class="c strong red">${num(rec.pessoas, 2)}<small class="d-block">${comoFicaRec(rec)}</small></td></tr>` : '');
       return `<details class="card det" data-det="${id}" ${aberto.has(id) ? 'open' : ''}><summary><span class="pdot" style="background:${p.cor}"></span><b>${esc(p.nome)}</b><span class="muted">${periodo}</span>${origem}<span class="sum-fte">${num(esf, 1)} pessoa-dias${maxP ? ` · até ${num(maxP, 1)} ${maxP < 1.05 && maxP > 0.95 ? 'pessoa' : 'pessoas'}` : ''}</span>${icon('chevronDown', 'chev')}</summary>
         <div class="apply-all"><span>Aplicar a todos os módulos deste projeto:</span>
           <span class="pct-in"><input class="input input-sm num-in" type="text" inputmode="decimal" autocomplete="off" min="0" max="100" step="5" placeholder="0" data-apply-r="${p.id}" aria-label="Reaproveitamento para todos"><i>%</i></span><button class="btn btn-sm" data-act="al-apply-r" data-p="${p.id}">Reaproveitamento</button></div>
@@ -3134,7 +3234,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
         <div class="opt"><span class="opt-l">${icon('clock')}Horas de um dia de trabalho</span><input class="input input-sm hora-in" data-act="cfg-carga" data-k="cfg-carga" value="${fmtHoras(cfg.cargaDiaria)}" aria-label="Carga horária diária"></div>
         <div class="opt"><span class="opt-l">Esforço total dos projetos</span><b class="opt-v">${num(total, 1)} pessoa-dias</b></div>
       </div>
-      ${dica(`<b>Esforço</b> = dias exatos do módulo no projeto × (100% − reaproveitado). <b>Pessoas</b> = esforço ÷ dias úteis do período. Com as datas do cronograma, cada módulo ocupa cerca de <b>1 pessoa</b> enquanto dura, e os módulos de um projeto vêm um depois do outro. Projeto que começaria antes do início do planejamento é <b>apertado</b> até o fim de vigência e pede mais pessoas. <b>Reaproveitado</b> é a parte que já existe em outro projeto: 40% reaproveitado = o módulo pede 60% do esforço. Os dias úteis seguem a opção do cronograma (passo 3).`)}
+      ${dica(`<b>Esforço</b> = dias exatos do módulo no projeto × (100% − reaproveitado). <b>Pessoas</b> = esforço ÷ dias úteis do período. Com as datas do cronograma, cada módulo ocupa cerca de <b>1 pessoa</b> enquanto dura, e os módulos de um projeto vêm um depois do outro. Projeto que começaria antes do início do planejamento ganha uma linha de <b>recuperação do atraso</b>: o esforço dos dias que ficaram para trás, refeito por pessoas a mais até o fim de vigência. <b>Reaproveitado</b> é a parte que já existe em outro projeto: 40% reaproveitado = o módulo pede 60% do esforço. Os dias úteis seguem a opção do cronograma (passo 3).`)}
       <div class="row between mt-4 mb-2"><h2 class="sec-t m0">Projetos <small class="muted">${num(total, 1)} pessoa-dias no total</small></h2><span class="row gap-1"><button class="btn btn-sm btn-ghost" data-act="det-all" data-v="1">Abrir todos</button><button class="btn btn-sm btn-ghost" data-act="det-all" data-v="0">Fechar todos</button></span></div>
       <div class="col gap-2">${blocos || `<div class="card"><div class="empty">${icon('users')}<b>Nenhum projeto</b><span>Cadastre no <a href="#/projetos">passo 2</a>.</span></div></div>`}</div>
       <div class="card mt-4"><div class="card-head"><h3>Demandas do dia a dia</h3><button class="btn btn-sm btn-primary" data-act="dm-add">${icon('plus')}Nova demanda</button></div>
@@ -3155,10 +3255,12 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     const acima = M.filter(m => m.adicional > 0);
     const media = M.length ? M.reduce((s, m) => s + m.necessario, 0) / M.length : 0;
     const th = M.map(m => `<th class="c">${Charts.mesCurto(m.mes)}</th>`).join('');
-    const linhaProj = modoCap === 'projetos' ? cap.porProjeto.map(p => `<tr class="sub"><td><span class="pdot" style="background:${p.cor || '#46606F'}"></span>${esc(p.nome)}</td>${M.map(m => `<td class="c">${p.valores[m.mes] ? num(p.valores[m.mes], 1) : ''}</td>`).join('')}</tr>`).join('') : '';
+    const temRec = M.some(m => m.recuperacao > 0);
+    const corLeg = p => (p.recuperacao ? `background:repeating-linear-gradient(45deg, ${p.cor || '#46606F'} 0 3px, color-mix(in srgb, ${p.cor || '#46606F'} 35%, transparent) 3px 6px)` : `background:${p.cor || '#46606F'}`);
+    const linhaProj = modoCap === 'projetos' ? cap.porProjeto.map(p => `<tr class="sub"><td><span class="pdot" style="${corLeg(p)}"></span>${esc(p.nome)}</td>${M.map(m => `<td class="c">${p.valores[m.mes] ? num(p.valores[m.mes], 1) : ''}</td>`).join('')}</tr>`).join('') : '';
     const seg = `<div class="segmented" role="group"><button class="${modoCap === 'equipe' ? 'on' : ''}" data-act="cap-modo" data-v="equipe">Equipe atual × adicional</button><button class="${modoCap === 'projetos' ? 'on' : ''}" data-act="cap-modo" data-v="projetos">Por projeto</button></div>`;
     const legenda = modoCap === 'projetos'
-      ? `<div class="legend">${cap.porProjeto.map(p => `<span><i style="background:${p.cor || '#46606F'}"></i>${esc(p.nome)}</span>`).join('')}<span><i class="lg-line"></i>Equipe atual</span></div>`
+      ? `<div class="legend">${cap.porProjeto.map(p => `<span><i style="${corLeg(p)}"></i>${esc(p.nome)}</span>`).join('')}<span><i class="lg-line"></i>Equipe atual</span></div>`
       : '<div class="legend"><span><i style="background:color-mix(in srgb, var(--green) 16%, transparent);border:1px solid color-mix(in srgb, var(--green) 40%, transparent)"></i>Equipe atual (capacidade)</span><span><i style="background:var(--green)"></i>Necessário coberto pela equipe</span><span><i style="background:var(--red)"></i>FTE adicional</span><span><i class="lg-line dark"></i>FTE necessário</span></div>';
     return `${cabecalho('capacity', 'Capacity mensal', 'Em cada mês, soma as pessoas de todos os módulos e demandas ativos, pelos dias úteis em que cada um cai no mês, e compara com a equipe atual (FTE 4 = 4 pessoas). O que passa da equipe é o FTE adicional.',
       `<button class="btn" data-act="print">${icon('print')}Imprimir</button><button class="btn" data-act="excel">${icon('download')}Excel</button>`)}
@@ -3171,6 +3273,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       </div>
       ${opcoesPlanejamento()}
       ${avisoFora(cap)}
+      ${cardRecuperacao(Calc.alocacao(st).filter(l => l.tipo === 'Recuperacao'), true)}
       <div class="kpis mt-3">
         ${stat('Pessoas a mais no pico', int(cap.contratar), cap.contratar ? 'arredondado para cima: pessoas inteiras' : 'a equipe dá conta', cap.contratar ? 'red' : 'green')}
         ${stat('Pico de FTE necessário', pico && pico.necessario ? num(pico.necessario, 1) : '—', pico && pico.necessario ? Charts.mesCurto(pico.mes) : '')}
@@ -3182,6 +3285,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       <div class="card mt-3"><div class="card-head"><h3>Tabela mês a mês</h3><span class="hint">Mude o FTE atual de um mês direto na tabela.</span></div>
         <div class="table-wrap"><table class="table table-sm t-cap"><thead><tr><th>Métrica</th>${th}</tr></thead><tbody>
           <tr><td class="strong">FTE necessário</td>${M.map(m => `<td class="c strong">${num(m.necessario, 1)}</td>`).join('')}</tr>
+          ${temRec ? `<tr class="sub"><td>da recuperação de atraso</td>${M.map(m => `<td class="c ${m.recuperacao > 0 ? 'red' : 'muted'}">${m.recuperacao > 0 ? num(m.recuperacao, 1) : ''}</td>`).join('')}</tr>` : ''}
           ${linhaProj}
           <tr><td class="strong">FTE atual</td>${M.map(m => `<td class="c"><input class="input input-xs ${st.fteAtual[m.mes] != null ? 'mexido' : ''}" type="text" inputmode="decimal" autocomplete="off" min="0" step="0.5" data-act="fte-mes" data-mes="${m.mes}" data-k="fm-${m.mes}" value="${m.atual}" aria-label="FTE atual em ${Charts.mesCurto(m.mes)}"></td>`).join('')}</tr>
           <tr><td class="strong">FTE adicional</td>${M.map(m => `<td class="c ${m.adicional > 0 ? 'red strong' : 'muted'}">${num(m.adicional, 1)}</td>`).join('')}</tr>
@@ -3193,13 +3297,33 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
   function opcoesPlanejamento() {
     const cfg = S().config;
     const lim = Calc.inicioPlanejamento(cfg);
-    const ap = cfg.antesDoInicio !== 'ignorar';
+    const modo = modoAntes(cfg);
+    const bt = (v, txt, tip) => `<button class="${modo === v ? 'on' : ''}" data-act="cfg-antes" data-v="${v}" data-tip="${tip}">${txt}</button>`;
     return `<div class="card card-pad opts mt-3">
       <div class="opt"><span class="opt-l">${icon('play')}Início do planejamento</span>${campoData(cfg.inicioPlanejamento, `data-act="cfg-iniplan" data-k="cfg-iniplan" aria-label="Início do planejamento"`, 'input-sm')}${cfg.inicioPlanejamento ? '' : `<small class="muted">vazio = ${fmtD(lim)} (1º mês da capacity)</small>`}</div>
       <div class="opt"><span class="opt-l">Projeto que começaria antes disso</span><div class="segmented" role="group">
-        <button class="${ap ? 'on' : ''}" data-act="cfg-antes" data-v="apertar" data-tip="O trabalho ainda não foi feito: os módulos são apertados entre o início do planejamento e o fim de vigência, com mais pessoas ao mesmo tempo">Apertar até o fim de vigência</button>
-        <button class="${ap ? '' : 'on'}" data-act="cfg-antes" data-v="ignorar" data-tip="O trabalho de antes já foi feito: só conta o que cai a partir do primeiro mês">Considerar já feito</button></div></div>
+        ${bt('recuperar', 'Recuperar com pessoas a mais', 'O cronograma continua igual. O trabalho dos dias que ficaram para trás é refeito por pessoas a mais, do início do planejamento até o fim de vigência, e aparece separado na linha do tempo')}
+        ${bt('apertar', 'Apertar os módulos', 'Os módulos são apertados entre o início do planejamento e o fim de vigência, na mesma ordem, com mais pessoas ao mesmo tempo')}
+        ${bt('ignorar', 'Considerar já feito', 'O trabalho de antes já foi feito: só conta o que cai a partir do início do planejamento')}</div></div>
     </div>`;
+  }
+  const modoAntes = cfg => (cfg.antesDoInicio === 'ignorar' || cfg.antesDoInicio === 'apertar' ? cfg.antesDoInicio : 'recuperar');
+  /** "1 pessoa por 30 dias + 1 por 20 dias" */
+  function comoFicaRec(r) {
+    const p = n => `${n} ${n === 1 ? 'pessoa' : 'pessoas'}`;
+    if (r.cheias && r.diasResto) return `${p(r.cheias)} por ${r.diasUteis} dias + 1 por ${r.diasResto} dias`;
+    if (r.cheias) return `${p(r.cheias)} por ${r.diasUteis} dias`;
+    return `1 pessoa por ${r.diasResto} dias`;
+  }
+  /** Quadro da recuperação de atraso (passos 3 e 5) */
+  function cardRecuperacao(recs, compacto) {
+    if (!recs.length) return '';
+    const total = recs.reduce((s, r) => s + r.extras, 0);
+    const rows = recs.map(r => `<tr><td><span class="pdot" style="background:${r.projeto.cor}"></span><b>${esc(r.projeto.nome)}</b><small class="muted d-block">começaria em ${fmtD(r.inicioCronograma)}</small></td><td class="c strong red">${r.diasAtraso}</td>
+      <td class="c">${fmtD(r.ini)} → ${fmtD(r.fim)}<small class="muted d-block">${r.diasUteis} dias úteis</small></td><td class="c">${num(r.esforco, 1)}</td><td class="c strong red">+${r.extras}<small class="muted d-block">${num(r.pessoas, 2)} FTE</small></td><td>${comoFicaRec(r)}</td></tr>`).join('');
+    return `<div class="card mt-3 card-rec"><div class="card-head"><h3>${icon('alert')}Recuperação de atraso</h3><span class="hint">${recs.length === 1 ? '1 projeto começa' : recs.length + ' projetos começam'} atrasado: ${total} ${total === 1 ? 'pessoa' : 'pessoas'} a mais no total dos projetos, para chegar no fim de vigência${compacto ? ', já somadas no FTE necessário' : ''}.</span></div>
+      <p class="hint card-hint">O fim de vigência não muda e o cronograma segue no ritmo normal. O trabalho dos dias que ficaram antes do início do planejamento é refeito em paralelo, até o fim de vigência: <b>pessoas a mais = esforço atrasado ÷ dias que sobram</b>, arredondado para cima.</p>
+      <div class="table-wrap"><table class="table table-sm"><thead><tr><th>Projeto</th><th class="c">Dias de atraso</th><th class="c">Período da recuperação</th><th class="c">Esforço atrasado (pessoa-dias)</th><th class="c">Pessoas a mais</th><th>Como montar</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
   }
   /** Projetos que começariam antes do planejamento */
   function projetosAntes(st) {
@@ -3265,7 +3389,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
         <div class="card card-pad"><h3>Opções de cálculo</h3><dl class="cfg-list">
           <dt>Cronograma considera</dt><dd>${{ feriados: 'dias úteis + feriados', uteis: 'só dias úteis (feriados contam)', corridos: 'dias corridos' }[cfg.calendario]} · <a href="#/cronograma">mudar</a></dd>
           <dt>Módulo com menos de 1 dia</dt><dd>${cfg.menorQue1 === 'divide' ? 'divide o dia' : 'conta 1 dia inteiro'} · <a href="#/cronograma">mudar</a></dd>
-          <dt>Início do planejamento</dt><dd>${fmtD(Calc.inicioPlanejamento(cfg))} · projeto que começaria antes: ${cfg.antesDoInicio === 'ignorar' ? 'considerado já feito' : 'apertado até o fim de vigência'} · <a href="#/capacity">mudar</a></dd>
+          <dt>Início do planejamento</dt><dd>${fmtD(Calc.inicioPlanejamento(cfg))} · projeto que começaria antes: ${{ ignorar: 'considerado já feito', apertar: 'módulos apertados até o fim de vigência', recuperar: 'recuperado com pessoas a mais até o fim de vigência' }[modoAntes(cfg)]} · <a href="#/capacity">mudar</a></dd>
           <dt>Disponibilidade da equipe</dt><dd>${Math.round(Calc.disponibilidade(cfg) * 100)}% · <a href="#/capacity">mudar</a></dd>
           <dt>Dia de trabalho</dt><dd>${fmtHoras(cfg.cargaDiaria)} (converte as horas das demandas em pessoas) · <a href="#/alocacao">mudar</a></dd>
           <dt>Período da capacity</dt><dd>${cfg.meses} meses a partir de ${Charts.mesCurto(cfg.mesInicio)} · FTE atual ${num(cfg.fteAtualPadrao, 1)} · <a href="#/capacity">mudar</a></dd></dl>

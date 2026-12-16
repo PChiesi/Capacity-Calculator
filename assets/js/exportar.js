@@ -72,10 +72,11 @@
     let ultimo = null;
     linhas.forEach(l => {
       const grupo = l.tipo === 'Demanda' ? (l.demanda.nome || 'Demandas') : l.projeto.nome;
+      const rec = l.tipo === 'Recuperacao';
       if (grupo !== ultimo) { P.push([c(grupo, 'grupo'), c(l.tipo === 'Demanda' ? 'Demanda' : 'Projeto', 'grupo'), ...Array.from({ length: 10 }, () => c('', 'grupo'))]); ultimo = grupo; }
       const dem = l.tipo === 'Demanda';
-      P.push([c(grupo, 'cell'), c(l.tipo, 'cell'), c(dem ? l.demanda.jornada : l.modulo.nome, 'cell'), c(Number(l.reap) || 0, 'pct'),
-        c(serial(l.ini), 'data'), c(serial(l.fim), 'data'), c(dem ? '' : l.diasModulo, 'num'), c(dem ? (l.horas || 0) / 24 : '', 'hora'), c(l.esforco, 'dec1'), c(l.diasUteis, 'num'), c(l.pessoas, 'dec3'), c(l.origem, 'cell')]);
+      P.push([c(grupo, 'cell'), c(rec ? 'Recuperação' : l.tipo, 'cell'), c(dem ? l.demanda.jornada : rec ? `Recuperação do atraso (${l.diasAtraso} dias): ${l.extras} pessoa(s) a mais` : l.modulo.nome, 'cell'), c(Number(l.reap) || 0, 'pct'),
+        c(serial(l.ini), 'data'), c(serial(l.fim), 'data'), c(dem || rec ? '' : l.diasModulo, 'num'), c(dem ? (l.horas || 0) / 24 : '', 'hora'), c(l.esforco, 'dec1'), c(l.diasUteis, 'num'), c(l.pessoas, 'dec3'), c(l.origem, 'cell')]);
     });
     sheets.push({ name: 'Projetos', tab: '#65A518', cols: [30, 10, 30, 13, 12, 12, 12, 11, 14, 14, 10, 16], rows: P, freeze: { row: 4 } });
 

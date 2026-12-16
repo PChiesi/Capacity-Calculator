@@ -125,6 +125,7 @@ const f27 = Calc.feriadosSP(2027).map(f => f.data);
   const st = estado({ projetos: [{ id: 'p', nome: 'P', dias: 20, fim: '2027-03-12', modulos: {} }] });
   const cr = Calc.cronograma(st, st.projetos[0]);
   igual('cronograma continua começando em 15/02', iso(cr.inicio), '2027-02-15');
+  st.config.antesDoInicio = 'apertar';
   let L = Calc.alocacao(st);
   igual('apertado: origem', L[0].origem, 'apertado');
   igual('apertado: A de 01/03 a 05/03', iso(L[0].ini) + ' ' + iso(L[0].fim), '2027-03-01 2027-03-05');
@@ -151,6 +152,34 @@ const f27 = Calc.feriadosSP(2027).map(f => f.data);
   igual('pessoas a contratar no pico (arredondado para cima)', cap.contratar, 1);
   st.projetos = [{ id: 'p', nome: 'Sem data', dias: 10, fim: '', modulos: {} }];
   igual('projeto sem datas aparece no aviso', Calc.capacity(st).fora.semData.join(), 'Sem data');
+}
+
+{
+  // Recuperação (padrão): exemplo do Pedro. Projeto de 80 dias úteis, 50 deles antes do planejamento (01/03)
+  // e 30 entre 01/03 e o fim de vigência (09/04). O cronograma continua; os 50 dias perdidos são refeitos
+  // por pessoas extras até o fim: 50 ÷ 30 = 1,67 → 2 pessoas a mais, uma por 30 dias e outra por 20 dias.
+  const st = estado({ projetos: [{ id: 'p', nome: 'P', dias: 80, fim: '2027-04-09', modulos: {} }] });
+  const L = Calc.alocacao(st);
+  const R = L.find(l => l.tipo === 'Recuperacao');
+  igual('recuperar: A todo antes do planejamento fica sem datas', L[0].ini, null);
+  igual('recuperar: B continua de 01/03 até o fim', iso(L[1].ini) + ' ' + iso(L[1].fim), '2027-03-01 2027-04-09');
+  igual('recuperar: B segue com 1 pessoa', L[1].pessoas, 1);
+  igual('recuperar: B faz só os 30 dias que sobram', L[1].esforco, 30);
+  igual('recuperar: 50 dias de atraso', R.diasAtraso, 50);
+  igual('recuperar: 50 pessoa-dias a recuperar', R.esforco, 50);
+  igual('recuperar: em 30 dias', R.diasUteis, 30);
+  igual('recuperar: 1,67 pessoa a mais por dia', R.pessoas, 50 / 30);
+  igual('recuperar: 2 pessoas a mais', R.extras, 2);
+  igual('recuperar: 1 o período todo', R.cheias, 1);
+  igual('recuperar: e outra por 20 dias', R.diasResto, 20);
+  const cap = Calc.capacity(st, L);
+  igual('recuperar: nada antes do primeiro mês', cap.fora.antes, 0);
+  igual('recuperar: março tem 2,67 pessoas (1 do cronograma + 1,67 da recuperação)', cap.meses[0].necessario, 1 + 50 / 30);
+  igual('recuperar: a recuperação aparece separada no mês', cap.meses[0].recuperacao, 50 / 30);
+  igual('recuperar: soma de março e abril = 80 pessoa-dias', cap.meses[0].necessario * 23 + cap.meses[1].necessario * 22, 80);
+  igual('recuperar: série separada por projeto', cap.porProjeto.some(x => x.recuperacao), true);
+  const e = Calc.equipeRecuperacao(60, 30);
+  igual('recuperar: 60 em 30 dias = 2 pessoas cheias, sem resto', e.extras + '/' + e.cheias + '/' + e.diasResto, '2/2/0');
 }
 
 /* 5) Exemplo: a soma da capacity fecha com o esforço de todas as linhas */

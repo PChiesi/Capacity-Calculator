@@ -25,8 +25,11 @@
   const TRI = m => `T${Math.floor(m / 3) + 1}`;
 
   /** Nomes à esquerda fixos; o desenho rola na horizontal quando a escala não cabe */
-  function gantt(state, crs, { hoje = Calc.toDay(new Date().toISOString()), escala = 'meses' } = {}) {
+  function gantt(state, crs, { hoje = Calc.toDay(new Date().toISOString()), escala = 'meses', recuperacao = null } = {}) {
     const rows = crs.filter(c => c.inicio != null);
+    // uma linha por projeto e, embaixo do projeto atrasado, a linha da recuperação
+    const recDe = cr => recuperacao && recuperacao.get(cr.projeto.id);
+    const itens = rows.flatMap(cr => (recDe(cr) ? [{ cr }, { cr, rec: recDe(cr) }] : [{ cr }]));
     if (!rows.length) return '';
     const E = ESCALAS[escala] || ESCALAS.meses;
     let min = Math.min(...rows.map(r => r.inicio)), max = Math.max(...rows.map(r => r.fimUtil));
@@ -39,7 +42,7 @@
     max = Math.round(Date.UTC(d1.getUTCFullYear(), m1 + 1, 0) / 864e5);
     const dias = max - min + 1;
     const ROW = 34, TOP = 46, LBL = 220;
-    const H = TOP + rows.length * ROW + 12;
+    const H = TOP + itens.length * ROW + 12;
     const PLOT = E.pxDia ? Math.max(600, Math.round(dias * E.pxDia)) : 1000;
     const x = d => ((d - min) / dias) * PLOT;
     const nMeses = (d1.getUTCFullYear() - d0.getUTCFullYear()) * 12 + m1 - m0 + 1;
@@ -74,8 +77,29 @@
       }
     }
     let lbl = '';
-    rows.forEach((cr, i) => {
+    const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+    itens.forEach(({ cr, rec }, i) => {
       const y = TOP + i * ROW;
+      if (rec) {
+        // tempo perdido (antes do planejamento) e a recuperação até o fim de vigência, numa linha separada
+        lbl += `<text x="${LBL - 12}" y="${y + ROW / 2 + 4}" text-anchor="end" class="g-label g-rec-l">↳ Recuperação</text>`;
+        p += `<line x1="0" x2="${PLOT}" y1="${y + ROW}" y2="${y + ROW}" class="g-row"/>`;
+        const xa = x(rec.inicioCronograma), xb = x(rec.ini), xc = x(rec.fim + 1);
+        const tipA = `${cr.projeto.nome}: ${plural(rec.diasAtraso, 'dia útil', 'dias úteis')} do cronograma caíam antes do início do planejamento (${fmtD(rec.inicioCronograma)} a ${fmtD(rec.ini - 1)}). O trabalho desses dias precisa ser recuperado até o fim de vigência.`;
+        p += `<rect x="${xa}" y="${y + 9}" width="${Math.max(1.5, xb - xa - .6)}" height="${ROW - 18}" rx="2" class="g-perdido" data-tip="${esc(tipA)}"/>`;
+        const txtA = `${rec.diasAtraso} dias de atraso`;
+        if (xb - xa > txtA.length * 6 + 10) p += `<text x="${xa + 5}" y="${y + ROW / 2 + 4}" class="g-in dark" pointer-events="none">${esc(txtA)}</text>`;
+        const comoFica = rec.cheias && rec.diasResto ? `${plural(rec.cheias, 'pessoa', 'pessoas')} por ${rec.diasUteis} dias + 1 por ${rec.diasResto} dias`
+          : rec.cheias ? `${plural(rec.cheias, 'pessoa', 'pessoas')} por ${rec.diasUteis} dias` : `1 pessoa por ${rec.diasResto} dias`;
+        const tipR = `Recuperação de ${cr.projeto.nome}: ${num(rec.esforco, 1)} pessoa-dias em ${rec.diasUteis} dias úteis (${fmtD(rec.ini)} a ${fmtD(rec.fim)}), sem mudar o fim de vigência. ${plural(rec.extras, 'pessoa a mais', 'pessoas a mais')}: ${comoFica}.`;
+        const wr = Math.max(1.5, xc - xb - .6);
+        p += `<rect x="${xb}" y="${y + 7}" width="${wr}" height="${ROW - 14}" rx="2" class="g-recup" data-tip="${esc(tipR)}"/>`;
+        const txtR = rec.cheias ? `+${plural(rec.extras, 'pessoa', 'pessoas')} · ${comoFica}` : `+1 pessoa por ${rec.diasResto} dias`, txtC = `+${rec.extras}`;
+        if (wr > txtR.length * 6.2 + 10) p += `<text x="${xb + 5}" y="${y + ROW / 2 + 4}" class="g-in" pointer-events="none">${esc(txtR)}</text>`;
+        else if (wr > 26) p += `<text x="${xb + 4}" y="${y + ROW / 2 + 4}" class="g-in" pointer-events="none">${esc(txtC)}</text>`;
+        p += `<line x1="${xb}" x2="${xb}" y1="${y - ROW + 4}" y2="${y + ROW - 4}" class="g-plan"/>`;
+        return;
+      }
       lbl += `<text x="${LBL - 12}" y="${y + ROW / 2 + 4}" text-anchor="end" class="g-label">${esc(cr.projeto.nome.length > 30 ? cr.projeto.nome.slice(0, 29) + '…' : cr.projeto.nome)}</text>`;
       p += `<line x1="0" x2="${PLOT}" y1="${y + ROW}" y2="${y + ROW}" class="g-row"/>`;
       cr.linhas.forEach(l => {
@@ -88,6 +112,8 @@
         const nome = l.modulo.nome;
         if (E.pxDia && w > nome.length * 6.2 + 10) p += `<text x="${x1 + 5}" y="${y + ROW / 2 + 4}" class="g-in" pointer-events="none">${esc(nome)}</text>`;
       });
+      const rc = recDe(cr);
+      if (rc) p += `<rect x="${x(rc.inicioCronograma)}" y="${y + 5}" width="${Math.max(0, x(rc.ini) - x(rc.inicioCronograma))}" height="${ROW - 10}" class="g-mask" pointer-events="none"/>`;
       const xf = x(cr.fimUtil + 1);
       p += `<path d="M${xf} ${y + 4} l5 5 -5 5 -5 -5z" class="g-ms" data-tip="${esc(`Fim de vigência de ${cr.projeto.nome}: ${fmtD(cr.fimVigencia)}${cr.fimVigencia !== cr.fimUtil ? ` (último dia útil: ${fmtD(cr.fimUtil)})` : ''}`)}"/>`;
     });
@@ -117,6 +143,8 @@
     const y = v => T + PH - (v / vmax) * PH;
     const bw = PW / M.length;
     let s = `<svg class="capchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="FTE por mês">`;
+    // recuperação de atraso: mesma cor do projeto, listrada
+    if (serie) s += `<defs>${serie.map((p, k) => (p.recuperacao ? `<pattern id="cap-rec-${k}" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="${p.cor || '#46606F'}" opacity=".35"/><rect width="3" height="6" fill="${p.cor || '#46606F'}"/></pattern>` : '')).join('')}</defs>`;
     for (let v = 0; v <= vmax + 1e-9; v += passoY) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="c-grid"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" class="c-axis">${num(v, passoY < 1 ? 1 : 0)}</text>`;
     M.forEach((m, i) => {
       const x0 = L + i * bw + bw * 0.16, w = bw * 0.68;
@@ -125,7 +153,7 @@
         serie.forEach((p, k) => {
           const v = p.valores[m.mes] || 0;
           if (!v) return;
-          s += `<rect x="${x0}" y="${y(acc + v)}" width="${w}" height="${Math.max(0, y(acc) - y(acc + v))}" fill="${p.cor || PALETA[k % PALETA.length]}" data-tip="${esc(`${p.nome} · ${mesCurto(m.mes)}: ${num(v, 2)} FTE`)}"/>`;
+          s += `<rect x="${x0}" y="${y(acc + v)}" width="${w}" height="${Math.max(0, y(acc) - y(acc + v))}" fill="${p.recuperacao ? `url(#cap-rec-${k})` : p.cor || PALETA[k % PALETA.length]}" data-tip="${esc(`${p.nome} · ${mesCurto(m.mes)}: ${num(v, 2)} FTE`)}"/>`;
           acc += v;
         });
         // equipe atual como marca horizontal

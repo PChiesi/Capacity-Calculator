@@ -4,6 +4,12 @@ Tudo o que mudou no Capacity Calculator, versão por versão (do mais recente pa
 O mesmo conteúdo aparece na ferramenta em **Manual › Histórico de alterações** (`#/manual/historico`).
 Gerado por `node tools/gerar-changelog.js` a partir de `assets/js/manual.js` — edite lá, não aqui.
 
+## v1.5 — 16/12/2026 · Recuperação de atraso
+
+- **Novo:** Projeto que começaria antes do início do planejamento ganha a recuperação de atraso: o cronograma segue igual e o esforço dos dias atrasados é refeito por pessoas a mais até o fim de vigência (ex.: 50 dias de atraso em 30 dias = 2 pessoas a mais, uma por 30 dias e outra por 20). _(Manual: Passo 5 · Capacity mensal)_
+- **Novo:** A linha do tempo mostra a recuperação numa linha separada embaixo do projeto: dias de atraso em cinza e pessoas a mais em vermelho. Quadro "Recuperação de atraso" nos passos 3 e 5 e linha própria na tabela da capacity. _(Manual: Passo 3 · Cronograma)_
+- **Melhoria:** Recuperar com pessoas a mais passa a ser o padrão. Apertar os módulos e considerar já feito continuam como opção. _(Manual: Passo 5 · Capacity mensal)_
+
 ## v1.4 — 15/12/2026 · Linha do tempo com escala e botões no fim das listas
 
 - **Melhoria:** Linha do tempo com escala à escolha: Caber na tela, Trimestres, Meses (padrão) ou Semanas. Os meses não ficam mais espremidos: a linha rola para o lado, com os nomes dos projetos fixos. _(Manual: Passo 3 · Cronograma)_

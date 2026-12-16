@@ -9,8 +9,10 @@
                  módulos em sequência, terminando no fim de vigência (DIATRABALHO.INTL)
    Alocação .... esforço do módulo = dias exatos do módulo no projeto × (1 − reaproveitamento), em pessoa-dias;
                  pessoas = esforço ÷ dias úteis do período (1 = uma pessoa o dia todo);
-                 projeto que começaria antes do planejamento: os módulos são apertados entre o início
-                 do planejamento e o fim de vigência (mais pessoas ao mesmo tempo);
+                 projeto que começaria antes do planejamento ("recuperar", padrão): o cronograma continua igual,
+                 o trabalho que caía antes do planejamento vira uma linha de Recuperação entre o início do
+                 planejamento e o fim de vigência (pessoas extras = esforço perdido ÷ dias que sobram);
+                 "apertar": os módulos são apertados entre o início do planejamento e o fim de vigência;
                  demandas: pessoas = horas por dia ÷ carga diária
    Capacity .... pessoas (FTE) no mês = soma, em cada linha, de pessoas × dias úteis da linha no mês
                  ÷ dias úteis do mês ÷ disponibilidade da equipe; adicional = máx(0, necessário − atual)
@@ -169,16 +171,39 @@
     };
   }
 
+  /** Recuperação de atraso: projeto que começaria antes do planejamento, com o cronograma mantido.
+      O esforço dos dias que ficaram para trás é refeito entre o início do planejamento e o fim de vigência,
+      por pessoas extras. null = não está atrasado. */
+  function atraso(cr, cal, limite) {
+    if (limite == null || cr.inicio == null || cr.inicio >= limite) return null;
+    const D = cr.fimUtil;
+    const diasAtraso = cal.networkdays(cr.inicio, Math.min(D, limite - 1));
+    if (D < limite) return { passado: true, diasAtraso };
+    const L0 = cal.workday(limite - 1, 1);
+    return { passado: false, diasAtraso, ini: L0, fim: D, dias: cal.networkdays(L0, D) };
+  }
+
+  /** Como montar as pessoas extras: n pessoas o período todo + 1 pessoa por parte dele */
+  function equipeRecuperacao(esforco, dias) {
+    if (!(esforco > 0) || !(dias > 0)) return { pessoas: 0, extras: 0, cheias: 0, diasResto: 0 };
+    const cheias = Math.floor(esforco / dias + 1e-9);
+    const diasResto = Math.ceil(esforco - cheias * dias - 1e-6);
+    return { pessoas: esforco / dias, extras: cheias + (diasResto > 0 ? 1 : 0), cheias, diasResto: Math.max(0, diasResto) };
+  }
+
   /** Todas as linhas da alocação: um projeto × módulo por linha, mais as demandas.
       Cada linha tem esforço (pessoa-dias) e "pessoas": quantas pessoas trabalham nela por dia útil do período. */
   function alocacao(state) {
     const cfg = state.config || {};
     const cal = calendar(cfg.calendario || 'uteis', state.feriados);
-    const limite = cfg.antesDoInicio === 'ignorar' ? null : inicioPlanejamento(cfg);
+    const modo = cfg.antesDoInicio === 'ignorar' ? 'ignorar' : cfg.antesDoInicio === 'apertar' ? 'apertar' : 'recuperar';
+    const limite = modo === 'ignorar' ? null : inicioPlanejamento(cfg);
     const linhas = [];
     (state.projetos || []).forEach(p => {
       const cr = cronograma(state, p);
-      const cp = comprimir(cr, cal, limite);
+      const cp = modo === 'apertar' ? comprimir(cr, cal, limite) : null;
+      const at = modo === 'recuperar' ? atraso(cr, cal, limite) : null;
+      let perdido = 0;
       cr.linhas.forEach((l, i) => {
         const modulo = l.modulo;
         const cfgMod = (p.modulos && p.modulos[modulo.id]) || {};
@@ -191,12 +216,28 @@
         const reap = Number(cfgMod.reap) || 0;
         // o esforço é o dia exato do módulo: o "mínimo de 1 dia" do cronograma só arruma a agenda, não cria trabalho
         const esforco = l.diasExatos * fatorReap(reap);
-        const H = ini != null && fim != null ? cal.networkdays(ini, fim) : 0;
+        let H = ini != null && fim != null ? cal.networkdays(ini, fim) : 0;
+        let pessoas = H > 0 ? esforco / H : 0, esf = esforco, perdeu = 0;
+        if (at && at.passado) { perdeu = esforco; ini = fim = null; H = 0; pessoas = 0; esf = 0; origem = 'antes do planejamento'; }
+        else if (at && ini != null && ini < at.ini) {
+          // a parte do módulo que caía antes do planejamento vai para a recuperação; o resto segue no ritmo normal
+          if (fim < at.ini) { perdeu = esforco; ini = fim = null; H = 0; esf = 0; }
+          else { const Hb = cal.networkdays(ini, at.ini - 1); perdeu = H > 0 ? (esforco * Hb) / H : 0; esf = esforco - perdeu; ini = at.ini; H = cal.networkdays(ini, fim); }
+          origem = 'atrasado';
+        }
+        perdido += perdeu;
         linhas.push({
-          tipo: 'Etapa', projeto: p, modulo, ini, fim, reap, diasModulo: l.diasUteis, esforco, diasUteis: H, origem,
-          fatorAperto: cp && !cp.passado ? cp.fator : null, pessoas: H > 0 ? esforco / H : 0,
+          tipo: 'Etapa', projeto: p, modulo, ini, fim, reap, diasModulo: l.diasUteis, esforco: esf, esforcoTotal: esforco, perdido: perdeu, diasUteis: H, origem,
+          fatorAperto: cp && !cp.passado ? cp.fator : null, pessoas: esf > 0 && H > 0 ? pessoas : 0,
         });
       });
+      if (at && !at.passado && perdido > 0) {
+        const eq = equipeRecuperacao(perdido, at.dias);
+        linhas.push({
+          tipo: 'Recuperacao', projeto: p, ini: at.ini, fim: at.fim, esforco: perdido, diasUteis: at.dias, origem: 'recuperação',
+          pessoas: eq.pessoas, extras: eq.extras, cheias: eq.cheias, diasResto: eq.diasResto, diasAtraso: at.diasAtraso, inicioCronograma: cr.inicio,
+        });
+      }
     });
     (state.demandas || []).forEach(d => {
       const ini = toDay(d.inicio), fim = toDay(d.fim);
@@ -250,19 +291,20 @@
     const porProjeto = new Map();
     const rows = lista.map(ym => {
       const lim = limitesMes(ym);
-      let total = 0;
+      let total = 0, recup = 0;
       linhas.forEach(l => {
         const v = fteNoMes(l, lim, cal) / disp;
         if (!v) return;
         total += v;
-        const key = l.tipo === 'Demanda' ? 'demanda:' + (l.demanda.nome || 'Demandas') : 'projeto:' + l.projeto.id;
-        if (!porProjeto.has(key)) porProjeto.set(key, { key, nome: l.tipo === 'Demanda' ? (l.demanda.nome || 'Demandas') : l.projeto.nome, tipo: l.tipo, cor: l.projeto && l.projeto.cor, valores: {} });
+        if (l.tipo === 'Recuperacao') recup += v;
+        const key = l.tipo === 'Demanda' ? 'demanda:' + (l.demanda.nome || 'Demandas') : (l.tipo === 'Recuperacao' ? 'recuperacao:' : 'projeto:') + l.projeto.id;
+        if (!porProjeto.has(key)) porProjeto.set(key, { key, nome: l.tipo === 'Demanda' ? (l.demanda.nome || 'Demandas') : l.tipo === 'Recuperacao' ? `Recuperação: ${l.projeto.nome}` : l.projeto.nome, tipo: l.tipo, cor: l.projeto && l.projeto.cor, recuperacao: l.tipo === 'Recuperacao', valores: {} });
         const e = porProjeto.get(key);
         e.valores[ym] = (e.valores[ym] || 0) + v;
       });
       const atualRaw = state.fteAtual && state.fteAtual[ym];
       const atual = atualRaw != null && atualRaw !== '' ? Number(atualRaw) : (isNaN(padrao) ? 0 : padrao);
-      return { mes: ym, necessario: total, atual, adicional: Math.max(0, total - atual) };
+      return { mes: ym, necessario: total, recuperacao: recup, atual, adicional: Math.max(0, total - atual) };
     });
     // Esforço que não aparece no gráfico: fora dos meses escolhidos, sem datas ou todo antes do planejamento
     const ini = limitesMes(lista[0]).ini, fim = limitesMes(lista[lista.length - 1]).fim;
@@ -312,7 +354,7 @@
 
   const Calc = {
     toDay, toIso, weekday, calendar, round0, diasModulo, modulosDoProjeto, resumoModulos,
-    cronograma, alocacao, cargaDiaria, fatorReap, inicioPlanejamento, comprimir, disponibilidade, capacity, meses, limitesMes, fteNoMes, pascoa, feriadosSP,
+    cronograma, alocacao, cargaDiaria, fatorReap, inicioPlanejamento, comprimir, atraso, equipeRecuperacao, disponibilidade, capacity, meses, limitesMes, fteNoMes, pascoa, feriadosSP,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Calc;
   else root.Calc = Calc;
