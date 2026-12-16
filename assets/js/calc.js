@@ -15,6 +15,8 @@
                  o trabalho que caía antes do planejamento vira uma linha de Recuperação entre o início do
                  planejamento e o fim de vigência (pessoas extras = esforço perdido ÷ dias que sobram);
                  "apertar": os módulos são apertados entre o início do planejamento e o fim de vigência;
+                 acompanhamento depois da entrega: fases em sequência a partir do dia útil seguinte ao fim
+                 de vigência; pessoas = dedicação (%), esforço = dias úteis × dedicação;
                  demandas: pessoas = horas por dia ÷ carga diária
    Capacity .... pessoas (FTE) no mês = soma, em cada linha, de pessoas × dias úteis da linha no mês
                  ÷ dias úteis do mês ÷ disponibilidade da equipe; adicional = máx(0, necessário − atual)
@@ -99,6 +101,14 @@
     };
   }
 
+  /* ----- Acompanhamento depois da entrega ----- */
+  const dedicacao = f => { const v = Number(f.dedicacao); return v > 0 ? Math.min(1, v) : 0; };
+  /** Fases de acompanhamento consideradas num projeto, na ordem */
+  function fasesDoProjeto(state, p) {
+    const sel = (p && p.acomp) || {};
+    return (state.acompanhamento || []).filter(f => f.ativo !== false && !(sel[f.id] && sel[f.id].ativo === false) && Number(f.dias) > 0);
+  }
+
   /* ----- Cronograma (aba Cronograma) ----- */
   function cronograma(state, p) {
     const cfg = state.config || {};
@@ -107,7 +117,7 @@
     const usaMinimo = cfg.minimoModulo !== 'nao';
     const B = Number(p.dias) > 0 ? Number(p.dias) : null;
     const mods = modulosDoProjeto(state, p);
-    const out = { projeto: p, dias: B, fimVigencia: toDay(p.fim), fimUtil: null, inicio: null, diasCronograma: null, linhas: [] };
+    const out = { projeto: p, dias: B, fimVigencia: toDay(p.fim), fimUtil: null, inicio: null, diasCronograma: null, linhas: [], acompanhamento: [], fimAcompanhamento: null };
     if (B == null || !mods.length) return out;
 
     let acum = 0;
@@ -141,6 +151,15 @@
         l.fim = l.diasUteis === 0 ? cal.workday(D, -Math.max(depois - 1, 0)) : cal.workday(D, -depois);
         l.inicio = l.diasUteis === 0 ? l.fim : cal.workday(l.fim, -(l.diasUteis - 1));
       });
+      // acompanhamento depois da entrega: uma fase depois da outra, a partir do dia útil seguinte ao fim de vigência
+      let ultimo = D;
+      out.acompanhamento = fasesDoProjeto(state, p).map(f => {
+        const dias = Math.max(1, Math.ceil(Number(f.dias) - 1e-9));
+        const inicio = cal.workday(ultimo, 1), fim = cal.workday(inicio, dias - 1);
+        ultimo = fim;
+        return { fase: f, diasUteis: dias, dedicacao: dedicacao(f), inicio, fim };
+      });
+      out.fimAcompanhamento = out.acompanhamento.length ? ultimo : null;
     }
     out.linhas = linhas;
     return out;
@@ -242,6 +261,14 @@
           fatorAperto: cp && !cp.passado ? cp.fator : null, pessoas: esf > 0 && H > 0 ? pessoas : 0,
         });
       });
+      // acompanhamento depois da entrega: não se recupera o que ficou antes do planejamento
+      cr.acompanhamento.forEach(a => {
+        let ini = a.inicio, fim = a.fim, origem = 'acompanhamento';
+        if (limite != null && fim < limite) { ini = fim = null; origem = 'antes do planejamento'; }
+        else if (limite != null && ini < limite) ini = cal.workday(limite - 1, 1);
+        const H = ini != null ? cal.networkdays(ini, fim) : 0;
+        linhas.push({ tipo: 'Acompanhamento', projeto: p, fase: a.fase, ini, fim, dedicacao: a.dedicacao, diasModulo: a.diasUteis, diasUteis: H, esforco: H * a.dedicacao, pessoas: H > 0 ? a.dedicacao : 0, origem });
+      });
       if (at && !at.passado && perdido > 0) {
         const eq = equipeRecuperacao(perdido, at.dias);
         linhas.push({
@@ -302,12 +329,13 @@
     const porProjeto = new Map();
     const rows = lista.map(ym => {
       const lim = limitesMes(ym);
-      let total = 0, recup = 0;
+      let total = 0, recup = 0, acomp = 0;
       linhas.forEach(l => {
         const v = fteNoMes(l, lim, cal) / disp;
         if (!v) return;
         total += v;
         if (l.tipo === 'Recuperacao') recup += v;
+        if (l.tipo === 'Acompanhamento') acomp += v;
         const key = l.tipo === 'Demanda' ? 'demanda:' + (l.demanda.nome || 'Demandas') : (l.tipo === 'Recuperacao' ? 'recuperacao:' : 'projeto:') + l.projeto.id;
         if (!porProjeto.has(key)) porProjeto.set(key, { key, nome: l.tipo === 'Demanda' ? (l.demanda.nome || 'Demandas') : l.tipo === 'Recuperacao' ? `Recuperação: ${l.projeto.nome}` : l.projeto.nome, tipo: l.tipo, cor: l.projeto && l.projeto.cor, recuperacao: l.tipo === 'Recuperacao', valores: {} });
         const e = porProjeto.get(key);
@@ -315,7 +343,7 @@
       });
       const atualRaw = state.fteAtual && state.fteAtual[ym];
       const atual = atualRaw != null && atualRaw !== '' ? Number(atualRaw) : (isNaN(padrao) ? 0 : padrao);
-      return { mes: ym, necessario: total, recuperacao: recup, atual, adicional: Math.max(0, total - atual) };
+      return { mes: ym, necessario: total, recuperacao: recup, acompanhamento: acomp, atual, adicional: Math.max(0, total - atual) };
     });
     // Esforço que não aparece no gráfico: fora dos meses escolhidos, sem datas ou todo antes do planejamento
     const ini = limitesMes(lista[0]).ini, fim = limitesMes(lista[lista.length - 1]).fim;
@@ -365,7 +393,7 @@
 
   const Calc = {
     toDay, toIso, weekday, calendar, round0, diasModulo, modulosDoProjeto, resumoModulos,
-    cronograma, alocacao, cargaDiaria, fatorReap, inicioPlanejamento, comprimir, atraso, equipeRecuperacao, disponibilidade, capacity, meses, limitesMes, fteNoMes, pascoa, feriadosSP,
+    cronograma, alocacao, fasesDoProjeto, cargaDiaria, fatorReap, inicioPlanejamento, comprimir, atraso, equipeRecuperacao, disponibilidade, capacity, meses, limitesMes, fteNoMes, pascoa, feriadosSP,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Calc;
   else root.Calc = Calc;

@@ -209,9 +209,34 @@ const f27 = Calc.feriadosSP(2027).map(f => f.data);
   igual('mínimo desligado: só a proporção (18)', Calc.cronograma(st, st.projetos[0]).linhas[1].diasUteis, 18);
 }
 
+{
+  // Acompanhamento depois da entrega: o fim de vigência é a entrega das especificações; depois dele o recurso
+  // ainda acompanha TI e QA. Fases em sequência, pessoas = dedicação.
+  const st = estado({
+    acompanhamento: [
+      { id: 'f1', nome: 'Apoio a TI', dias: 5, dedicacao: 0.5, ativo: true },
+      { id: 'f2', nome: 'QA', dias: 3, dedicacao: 0.2, ativo: true },
+      { id: 'f3', nome: 'Desligada', dias: 9, dedicacao: 1, ativo: false },
+    ],
+    projetos: [{ id: 'p', nome: 'P', dias: 10, fim: '2027-03-12', modulos: {}, acomp: {} }],
+  });
+  const cr = Calc.cronograma(st, st.projetos[0]);
+  igual('acompanhamento: 2 fases (a desligada fica de fora)', cr.acompanhamento.length, 2);
+  igual('acompanhamento: Apoio a TI de 15/03 a 19/03', iso(cr.acompanhamento[0].inicio) + ' ' + iso(cr.acompanhamento[0].fim), '2027-03-15 2027-03-19');
+  igual('acompanhamento: QA de 22/03 a 24/03', iso(cr.acompanhamento[1].inicio) + ' ' + iso(cr.acompanhamento[1].fim), '2027-03-22 2027-03-24');
+  igual('acompanhamento: fim do acompanhamento 24/03', iso(cr.fimAcompanhamento), '2027-03-24');
+  const L = Calc.alocacao(st).filter(l => l.tipo === 'Acompanhamento');
+  igual('acompanhamento: Apoio a TI = 0,5 pessoa', L[0].pessoas, 0.5);
+  igual('acompanhamento: esforço 5 × 50% + 3 × 20% = 3,1', L.reduce((s, l) => s + l.esforco, 0), 3.1);
+  const cap = Calc.capacity(st);
+  igual('acompanhamento: aparece separado no mês', cap.meses[0].acompanhamento * 23, 3.1);
+  st.projetos[0].acomp = { f1: { ativo: false } };
+  igual('acompanhamento: desligado só neste projeto', Calc.cronograma(st, st.projetos[0]).acompanhamento.map(a => a.fase.id).join(), 'f2');
+}
+
 /* 5) Exemplo: a soma da capacity fecha com o esforço de todas as linhas */
 {
-  const st = clone(EXEMPLO); st.feriados = fer([2026, 2027, 2028]); st.config.meses = 14; st.config.mesInicio = '2026-12';
+  const st = clone(EXEMPLO); st.feriados = fer([2026, 2027, 2028]); st.config.meses = 17; st.config.mesInicio = '2026-12';
   const L = Calc.alocacao(st);
   const cal = Calc.calendar(st.config.calendario, st.feriados);
   const somaMeses = Calc.capacity(st, L).meses.reduce((s, m) => { const lim = Calc.limitesMes(m.mes); return s + m.necessario * cal.networkdays(lim.ini, lim.fim); }, 0);

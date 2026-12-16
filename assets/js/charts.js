@@ -12,6 +12,9 @@
 
   /** Cor de cada módulo (pela posição na lista de módulos) */
   const PALETA = ['#006729', '#00A3A8', '#65A518', '#003960', '#D9822B', '#2E6EA6', '#7A5195', '#C2185B', '#8D6E63', '#00897B', '#5C6BC0', '#B58900', '#46606F', '#E06C75', '#1B998B', '#9C6644'];
+  /** Cores das fases de acompanhamento depois da entrega (tons mais frios, desenhadas listradas) */
+  const PALETA_FASE = ['#5C6BC0', '#00897B', '#8D6E63', '#7A5195', '#B58900', '#46606F'];
+  const corFase = (state, id) => { const i = (state.acompanhamento || []).findIndex(f => f.id === id); return PALETA_FASE[(i < 0 ? 0 : i) % PALETA_FASE.length]; };
   const corModulo = (state, id) => { const i = state.modulos.findIndex(m => m.id === id); return PALETA[(i < 0 ? 0 : i) % PALETA.length]; };
 
   /* ----- Gantt ----- */
@@ -32,7 +35,7 @@
     const itens = rows.flatMap(cr => (recDe(cr) ? [{ cr }, { cr, rec: recDe(cr) }] : [{ cr }]));
     if (!rows.length) return '';
     const E = ESCALAS[escala] || ESCALAS.meses;
-    let min = Math.min(...rows.map(r => r.inicio)), max = Math.max(...rows.map(r => r.fimUtil));
+    let min = Math.min(...rows.map(r => r.inicio)), max = Math.max(...rows.map(r => r.fimAcompanhamento != null ? r.fimAcompanhamento : r.fimUtil));
     const d0 = new Date(min * 864e5), d1 = new Date(max * 864e5);
     // margens até o começo e o fim dos meses (trimestres: até o começo e o fim do trimestre)
     const q = escala === 'trimestres';
@@ -77,6 +80,7 @@
       }
     }
     let lbl = '';
+    const usadas = new Set();
     const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
     itens.forEach(({ cr, rec }, i) => {
       const y = TOP + i * ROW;
@@ -112,12 +116,23 @@
         const nome = l.modulo.nome;
         if (E.pxDia && w > nome.length * 6.2 + 10) p += `<text x="${x1 + 5}" y="${y + ROW / 2 + 4}" class="g-in" pointer-events="none">${esc(nome)}</text>`;
       });
+      // acompanhamento depois da entrega: barras mais baixas e listradas, depois do ◆
+      cr.acompanhamento.forEach(a => {
+        const x1 = x(a.inicio), x2 = x(a.fim + 1), w = Math.max(1.5, x2 - x1 - .6), cor = corFase(state, a.fase.id);
+        const tip = `${cr.projeto.nome} › Acompanhamento: ${a.fase.nome}: ${fmtD(a.inicio)} a ${fmtD(a.fim)} · ${a.diasUteis} dia(s) útil(eis) · ${num(a.dedicacao * 100, 0)}% de uma pessoa`;
+        p += `<rect x="${x1}" y="${y + 10}" width="${w}" height="${ROW - 20}" rx="2" fill="url(#g-ac-${a.fase.id})" stroke="${cor}" stroke-width="1" data-tip="${esc(tip)}" class="g-bar g-acomp"/>`;
+        usadas.add(a.fase.id);
+        const nome = `${a.fase.nome} · ${num(a.dedicacao * 100, 0)}%`;
+        if (E.pxDia && w > nome.length * 6 + 10) p += `<text x="${x1 + 5}" y="${y + ROW / 2 + 4}" class="g-in dark" pointer-events="none">${esc(nome)}</text>`;
+      });
       const rc = recDe(cr);
       if (rc) p += `<rect x="${x(rc.inicioCronograma)}" y="${y + 5}" width="${Math.max(0, x(rc.ini) - x(rc.inicioCronograma))}" height="${ROW - 10}" class="g-mask" pointer-events="none"/>`;
       const xf = x(cr.fimUtil + 1);
       p += `<path d="M${xf} ${y + 4} l5 5 -5 5 -5 -5z" class="g-ms" data-tip="${esc(`Fim de vigência de ${cr.projeto.nome}: ${fmtD(cr.fimVigencia)}${cr.fimVigencia !== cr.fimUtil ? ` (último dia útil: ${fmtD(cr.fimUtil)})` : ''}`)}"/>`;
     });
     if (hoje >= min && hoje <= max) p += `<line x1="${x(hoje)}" x2="${x(hoje)}" y1="${TOP - 26}" y2="${H}" class="g-today"/><text x="${x(hoje) + 4}" y="${H - 4}" class="g-today-t">hoje</text>`;
+    // listras das fases de acompanhamento
+    if (usadas.size) p = `<defs>${[...usadas].map(id => { const c = corFase(state, id); return `<pattern id="g-ac-${id}" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="${c}" opacity=".18"/><rect width="2.5" height="6" fill="${c}" opacity=".7"/></pattern>`; }).join('')}</defs>` + p;
     const W = PLOT + 12;
     const plot = E.pxDia
       ? `<svg class="gantt-plot" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Cronograma dos projetos">${p}</svg>`
@@ -190,5 +205,10 @@
     return `<div class="hbars">${ativos.map(x => `<div class="hbar"><span class="hbar-l">${esc(x.modulo.nome)}</span><span class="hbar-t"><i style="width:${(x.pct / max) * 100}%;background:${corModulo(state, x.modulo.id)}"></i></span><span class="hbar-v">${num(x.pct * 100, 1)}%</span></div>`).join('')}</div>`;
   }
 
-  window.Charts = { ESCALAS, gantt, capacity, barrasModulos, legendaModulos, corModulo, mesCurto, fmtD, num, PALETA };
+  function legendaFases(state, ids) {
+    const fs = (state.acompanhamento || []).filter(f => ids.has(f.id));
+    return fs.length ? `<div class="legend"><b class="lg-t">Acompanhamento depois da entrega:</b>${fs.map(f => `<span><i class="lg-acomp" style="--c:${corFase(state, f.id)}"></i>${esc(f.nome)}</span>`).join('')}</div>` : '';
+  }
+
+  window.Charts = { ESCALAS, gantt, legendaFases, corFase, capacity, barrasModulos, legendaModulos, corModulo, mesCurto, fmtD, num, PALETA };
 })();

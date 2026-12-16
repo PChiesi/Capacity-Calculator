@@ -4,6 +4,12 @@ Tudo o que mudou no Capacity Calculator, versão por versão (do mais recente pa
 O mesmo conteúdo aparece na ferramenta em **Manual › Histórico de alterações** (`#/manual/historico`).
 Gerado por `node tools/gerar-changelog.js` a partir de `assets/js/manual.js` — edite lá, não aqui.
 
+## v1.7 — 16/12/2026 · Acompanhamento depois da entrega
+
+- **Novo:** Fases de acompanhamento depois da entrega, configuráveis como os módulos: nome, dias úteis e dedicação (% de uma pessoa). Ex.: apoio a TI e dúvidas, testes de QA, publicação em produção e piloto. Há uma sugestão pronta para começar. _(Manual: Passo 1 · Módulos e esforço)_
+- **Novo:** O fim de vigência é a entrega das especificações: as fases de acompanhamento vêm uma depois da outra, a partir do dia útil seguinte, e aparecem listradas na linha do tempo. O resumo mostra até quando vai o acompanhamento. _(Manual: Passo 3 · Cronograma)_
+- **Novo:** O acompanhamento entra no esforço (dias × dedicação), na capacity (com linha própria na tabela) e no Excel. Cada projeto pode desligar fases em Módulos, no passo 2. _(Manual: Passo 5 · Capacity mensal)_
+
 ## v1.6 — 16/12/2026 · Mínimo de dias por módulo no cronograma
 
 - **Novo:** Cada módulo usa no mínimo os dias informados no passo 1. Se a proporção do projeto der menos (ex.: 18 num módulo de 20), vale o mínimo (20); se der 20 ou mais, vale a conta. O cronograma é refeito pelos módulos e encaixado até o fim de vigência, começando antes quando precisa. Os passos 2 e 3 apontam os projetos que não couberam e mostram o replanejado. _(Manual: Passo 3 · Cronograma)_

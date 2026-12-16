@@ -62,6 +62,7 @@
     C.push([], [c('Projeto', 'head'), c('Módulo', 'head'), c('% do módulo', 'headC'), c('Dias exatos', 'headC'), c('Dias úteis', 'headC'), c('Início', 'headC'), c('Fim', 'headC'), c('Observação', 'head')]);
     const filtroIni = C.length;
     crs.forEach(cr => cr.linhas.forEach(l => C.push([c(cr.projeto.nome, 'cell'), c(l.modulo.nome, 'cell'), c(l.pct, 'pct'), c(l.diasExatos, 'dec1'), c(l.diasUteis, 'num'), c(serial(l.inicio), 'data'), c(serial(l.fim), 'data'), c(l.observacao, 'obs')])));
+    crs.forEach(cr => cr.acompanhamento.forEach(a => C.push([c(cr.projeto.nome, 'cell'), c(`Acompanhamento: ${a.fase.nome}`, 'cell'), c('', 'cell'), c('', 'cell'), c(a.diasUteis, 'num'), c(serial(a.inicio), 'data'), c(serial(a.fim), 'data'), c(`Depois da entrega · ${Math.round(a.dedicacao * 100)}% de uma pessoa`, 'obs')])));
     sheets.push({ name: 'Cronograma', tab: AZUL, cols: [30, 30, 12, 12, 11, 13, 13, 52], rows: C, freeze: { row: 4 }, filter: `A${filtroIni}:H${C.length}` });
 
     /* Projetos (alocação) */
@@ -72,10 +73,10 @@
     let ultimo = null;
     linhas.forEach(l => {
       const grupo = l.tipo === 'Demanda' ? (l.demanda.nome || 'Demandas') : l.projeto.nome;
-      const rec = l.tipo === 'Recuperacao';
+      const rec = l.tipo === 'Recuperacao', ac = l.tipo === 'Acompanhamento';
       if (grupo !== ultimo) { P.push([c(grupo, 'grupo'), c(l.tipo === 'Demanda' ? 'Demanda' : 'Projeto', 'grupo'), ...Array.from({ length: 10 }, () => c('', 'grupo'))]); ultimo = grupo; }
       const dem = l.tipo === 'Demanda';
-      P.push([c(grupo, 'cell'), c(rec ? 'Recuperação' : l.tipo, 'cell'), c(dem ? l.demanda.jornada : rec ? `Recuperação do atraso (${l.diasAtraso} dias): ${l.extras} pessoa(s) a mais` : l.modulo.nome, 'cell'), c(Number(l.reap) || 0, 'pct'),
+      P.push([c(grupo, 'cell'), c(rec ? 'Recuperação' : l.tipo, 'cell'), c(dem ? l.demanda.jornada : rec ? `Recuperação do atraso (${l.diasAtraso} dias): ${l.extras} pessoa(s) a mais` : ac ? `${l.fase.nome} (${Math.round(l.dedicacao * 100)}% de dedicação)` : l.modulo.nome, 'cell'), c(Number(l.reap) || 0, 'pct'),
         c(serial(l.ini), 'data'), c(serial(l.fim), 'data'), c(dem || rec ? '' : l.diasModulo, 'num'), c(dem ? (l.horas || 0) / 24 : '', 'hora'), c(l.esforco, 'dec1'), c(l.diasUteis, 'num'), c(l.pessoas, 'dec3'), c(l.origem, 'cell')]);
     });
     sheets.push({ name: 'Projetos', tab: '#65A518', cols: [30, 10, 30, 13, 12, 12, 12, 11, 14, 14, 10, 16], rows: P, freeze: { row: 4 } });

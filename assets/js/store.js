@@ -3,8 +3,9 @@
    Estrutura:
      config    opções de cálculo (calendário, menos de 1 dia, carga horária, meses…)
      modulos   [{ id, nome, ativo, itens:[{ id, nome, dias }] }]        (passo 1)
+     acompanhamento [{ id, nome, dias, dedicacao (0–1), ativo }]          (passo 1: depois da entrega)
      projetos  [{ id, nome, dias, fim, cor,
-                  modulos:{ idModulo:{ ativo, reap, ini, fim } } }]       (passo 2 e 4)
+                  modulos:{ idModulo:{ ativo, reap, ini, fim } }, acomp:{ idFase:{ ativo } } }]  (passo 2 e 4)
      demandas  [{ id, nome, jornada, inicio, fim, horas, reap }]          (passo 4)
      feriados  ['AAAA-MM-DD', …]
      nomesFeriados { 'AAAA-MM-DD': 'nome' }
@@ -40,7 +41,7 @@
     return {
       versao: 3,
       config: Object.assign({}, CONFIG_PADRAO, { mesInicio: `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}` }),
-      modulos: [], projetos: [], demandas: [], feriados: [], nomesFeriados: {}, fteAtual: {},
+      modulos: [], acompanhamento: [], projetos: [], demandas: [], feriados: [], nomesFeriados: {}, fteAtual: {},
     };
   }
 
@@ -57,8 +58,9 @@
     s.projetos = (s.projetos || []).map((p, i) => ({
       id: p.id || uid('p'), nome: p.nome || `Projeto ${i + 1}`, dias: p.dias === '' || p.dias == null ? '' : Number(p.dias),
       fim: p.fim || '', cor: p.cor || CORES[i % CORES.length],
-      modulos: p.modulos || {},
+      modulos: p.modulos || {}, acomp: p.acomp || {},
     }));
+    s.acompanhamento = (s.acompanhamento || []).map(f => ({ id: f.id || uid('a'), nome: f.nome || 'Acompanhamento', dias: f.dias === '' || f.dias == null ? '' : Number(f.dias), dedicacao: f.dedicacao == null || f.dedicacao === '' ? 0.5 : Number(f.dedicacao), ativo: f.ativo !== false }));
     s.demandas = (s.demandas || []).map(d => Object.assign({ id: d.id || uid('d'), nome: '', jornada: '', inicio: '', fim: '', horas: s.config.cargaDiaria, reap: 0 }, d));
     s.feriados = [...new Set((s.feriados || []).filter(Boolean))].sort();
     s.nomesFeriados = s.nomesFeriados || {};

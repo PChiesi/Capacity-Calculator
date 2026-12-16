@@ -291,3 +291,9 @@ details.man-s { margin-bottom: 8px; }
 .card-rec .card-head h3 svg { width: 18px; height: 18px; }
 .rec-row td { background: color-mix(in srgb, var(--red) 6%, transparent); }
 .amber-t { color: var(--warning-500, #B26B00); }
+
+/* Acompanhamento depois da entrega */
+.sw.sw-acomp, .legend i.lg-acomp { background: repeating-linear-gradient(45deg, var(--c) 0 2.5px, color-mix(in srgb, var(--c) 18%, transparent) 2.5px 6px); border: 1px solid var(--c); }
+.legend .lg-t { font-weight: 600; color: var(--text-2); }
+.acomp-row td { background: color-mix(in srgb, var(--aqua, #00A3A8) 5%, transparent); }
+.t-acomp .mod-name input { min-width: 340px; }

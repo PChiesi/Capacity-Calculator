@@ -222,7 +222,33 @@
           ${dica('<b>Ordem importa:</b> no cronograma, os módulos entram nesta sequência, um depois do outro, e o último termina no fim de vigência. <b>Considerar</b> desligado tira o módulo do cálculo sem apagá-lo.')}
         </aside>
       </div>
+      ${cardAcompanhamento(st)}
       ${navPassos('modulos')}`;
+  }
+
+  /** Fases de acompanhamento depois da entrega (fim de vigência = entrega das especificações) */
+  const SUGESTAO_ACOMP = [
+    ['Apoio a TI no desenvolvimento e dúvidas', 20, 0.3], ['Acompanhamento dos testes de QA', 10, 0.5],
+    ['Publicação em produção', 3, 0.5], ['Piloto', 15, 0.25],
+  ];
+  function cardAcompanhamento(st) {
+    const fs = st.acompanhamento || [];
+    const total = fs.filter(f => f.ativo !== false).reduce((s, f) => s + (Number(f.dias) || 0), 0);
+    const esf = fs.filter(f => f.ativo !== false).reduce((s, f) => s + (Number(f.dias) || 0) * (Number(f.dedicacao) || 0), 0);
+    const rows = fs.map((f, i) => `<tr class="${f.ativo !== false ? '' : 'off'}">
+      <td class="ord"><span class="ord-n">${i + 1}</span><span class="ord-b"><button class="btn btn-ghost btn-icon btn-xs" data-act="ac-up" data-id="${f.id}" ${i === 0 ? 'disabled' : ''} data-tip="Subir (as fases seguem esta ordem)">${icon('arrowUp')}</button><button class="btn btn-ghost btn-icon btn-xs" data-act="ac-down" data-id="${f.id}" ${i === fs.length - 1 ? 'disabled' : ''} data-tip="Descer">${icon('arrowDown')}</button></span></td>
+      <td><label class="switch" data-tip="${f.ativo !== false ? 'Considerada no cálculo' : 'Fora do cálculo'}"><input type="checkbox" data-act="ac-ativo" data-id="${f.id}" ${f.ativo !== false ? 'checked' : ''}><span></span></label></td>
+      <td><div class="mod-name"><i class="sw sw-acomp" style="--c:${Charts.corFase(st, f.id)}"></i><input class="input input-strong" data-act="ac-nome" data-id="${f.id}" data-k="acn-${f.id}" value="${esc(f.nome)}" aria-label="Nome da fase"></div></td>
+      <td class="c"><input class="input input-sm num-in" type="text" inputmode="decimal" autocomplete="off" min="0" step="1" data-act="ac-dias" data-id="${f.id}" data-k="acd-${f.id}" value="${f.dias === '' ? '' : f.dias}" aria-label="Dias úteis da fase"></td>
+      <td class="c"><span class="pct-in"><input class="input input-sm num-in" type="text" inputmode="decimal" autocomplete="off" min="0" max="100" step="5" data-act="ac-ded" data-id="${f.id}" data-k="ace-${f.id}" value="${+((Number(f.dedicacao) || 0) * 100).toFixed(2)}" aria-label="Dedicação"><i>%</i></span></td>
+      <td class="c strong">${num((Number(f.dias) || 0) * (Number(f.dedicacao) || 0), 1)}</td>
+      <td class="c"><button class="btn btn-ghost btn-icon btn-sm" data-act="ac-del" data-id="${f.id}" data-tip="Excluir fase">${icon('trash')}</button></td></tr>`).join('');
+    return `<div class="card mt-4"><div class="card-head"><h3>Acompanhamento depois da entrega</h3><span class="row gap-1">${fs.length ? '' : `<button class="btn btn-sm" data-act="ac-sugestao">${icon('puzzle')}Usar sugestão</button>`}<button class="btn btn-sm btn-primary" data-act="ac-add">${icon('plus')}Nova fase</button></span></div>
+      <p class="hint card-hint">O fim de vigência é a entrega das especificações. Depois dele, a pessoa ainda acompanha TI, QA, a publicação e o piloto, só que com parte do tempo. Cada fase vem depois da outra, a partir do dia útil seguinte ao fim de vigência. <b>Dedicação</b> = quanto da pessoa a fase ocupa (50% = meia pessoa). Desligue uma fase num projeto em <i>Módulos</i>, no passo 2.</p>
+      <div class="table-wrap"><table class="table t-mod t-acomp"><thead><tr><th>Ordem</th><th>Considerar</th><th>Fase</th><th class="c">Dias úteis</th><th class="c">Dedicação</th><th class="c">Esforço (pessoa-dias)</th><th></th></tr></thead>
+      <tbody>${rows || `<tr><td colspan="7" class="muted c">Nenhuma fase: o recurso sai do projeto no fim de vigência. Use a sugestão ou crie as suas.</td></tr>`}</tbody>
+      ${fs.length ? `<tfoot><tr><td colspan="3" class="r strong">Total por projeto</td><td class="c strong">${num(total, 0)}</td><td></td><td class="c strong">${num(esf, 1)}</td><td></td></tr></tfoot>` : ''}</table></div>
+      ${fs.length ? `<div class="add-fim"><button class="btn btn-sm btn-primary" data-act="ac-add">${icon('plus')}Nova fase</button></div>` : ''}</div>`;
   }
 
   /* ======================= Passo 2: Projetos ======================= */
@@ -264,15 +290,21 @@
     const st = S(), p = Store.projeto(id);
     if (!p) return;
     const ativos = st.modulos.filter(m => m.ativo !== false);
+    const fases = (st.acompanhamento || []).filter(f => f.ativo !== false);
+    p.acomp = p.acomp || {};
     UI.modal({
-      title: `Módulos de ${p.nome}`, subtitle: 'Desmarque os módulos que este projeto não usa. O peso dos demais é recalculado só para ele.',
+      title: `Módulos de ${p.nome}`, subtitle: 'Desmarque os módulos e as fases de acompanhamento que este projeto não usa. O peso dos módulos restantes é recalculado só para ele.',
       body: `<div class="chk-list">${ativos.map(m => `<label class="checkbox"><input type="checkbox" value="${m.id}" ${p.modulos[m.id] && p.modulos[m.id].ativo === false ? '' : 'checked'}><i class="sw" style="background:${Charts.corModulo(st, m.id)}"></i>${esc(m.nome)} <small class="muted">${num(Calc.diasModulo(m), 0)} dias</small></label>`).join('')}</div>
+        ${fases.length ? `<h4 class="mt-3 mb-2">Acompanhamento depois da entrega</h4><div class="chk-list chk-acomp">${fases.map(f => `<label class="checkbox"><input type="checkbox" value="${f.id}" ${p.acomp[f.id] && p.acomp[f.id].ativo === false ? '' : 'checked'}><i class="sw sw-acomp" style="--c:${Charts.corFase(st, f.id)}"></i>${esc(f.nome)} <small class="muted">${num(Number(f.dias) || 0, 0)} dias · ${pct(Number(f.dedicacao) || 0)}</small></label>`).join('')}</div>` : ''}
         <div class="row gap-1 mt-3"><button class="btn btn-sm" data-all="1">Marcar todos</button><button class="btn btn-sm" data-all="0">Desmarcar todos</button></div>`,
       foot: '<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>Salvar</button>',
       onMount(m) {
         m.el.querySelectorAll('[data-all]').forEach(b => { b.onclick = () => m.el.querySelectorAll('.chk-list input').forEach(c => { c.checked = b.dataset.all === '1'; }); });
         m.el.querySelector('[data-ok]').onclick = () => {
-          Store.set(() => { m.el.querySelectorAll('.chk-list input').forEach(c => { p.modulos[c.value] = Object.assign({}, p.modulos[c.value], { ativo: c.checked }); }); });
+          Store.set(() => {
+            m.el.querySelectorAll('.chk-list:not(.chk-acomp) input').forEach(c => { p.modulos[c.value] = Object.assign({}, p.modulos[c.value], { ativo: c.checked }); });
+            m.el.querySelectorAll('.chk-acomp input').forEach(c => { p.acomp[c.value] = { ativo: c.checked }; });
+          });
           m.close(); UI.toast('Módulos do projeto salvos');
         };
       },
@@ -311,13 +343,13 @@
     const minimos = crs.reduce((s, c) => s + c.linhas.filter(l => l.usouMinimo).length, 0);
     const resumo = crs.map(c => `<tr class="${c.inicio == null ? 'off' : ''}"><td><span class="pdot" style="background:${c.projeto.cor}"></span><b>${esc(c.projeto.nome)}</b></td>
       <td class="c">${c.dias == null ? '—' : int(c.dias)}</td><td class="c">${c.projeto.fim ? fmtIso(c.projeto.fim) : '<span class="badge badge-warning">sem data</span>'}</td>
-      <td class="c">${fmtD(c.fimUtil)}</td><td class="c strong">${fmtD(c.inicio)}</td><td class="c ${c.diasCronograma > c.dias ? 'amber-t strong' : ''}" ${c.diasCronograma > c.dias ? `data-tip="Os módulos pedem mais dias que os ${int(c.dias)} informados: vale o mínimo de cada módulo e o projeto começa antes"` : ''}>${c.diasCronograma == null ? '—' : int(c.diasCronograma)}</td></tr>`).join('');
+      <td class="c">${fmtD(c.fimUtil)}</td><td class="c strong">${fmtD(c.inicio)}</td><td class="c ${c.diasCronograma > c.dias ? 'amber-t strong' : ''}" ${c.diasCronograma > c.dias ? `data-tip="Os módulos pedem mais dias que os ${int(c.dias)} informados: vale o mínimo de cada módulo e o projeto começa antes"` : ''}>${c.diasCronograma == null ? '—' : int(c.diasCronograma)}</td><td class="c">${c.fimAcompanhamento != null ? fmtD(c.fimAcompanhamento) : '—'}</td></tr>`).join('');
     const detalhes = ok.map(c => {
       const id = 'cr-' + c.projeto.id;
       return `<details class="card det" data-det="${id}" ${aberto.has(id) ? 'open' : ''}><summary><span class="pdot" style="background:${c.projeto.cor}"></span><b>${esc(c.projeto.nome)}</b>
-          <span class="muted">${fmtD(c.inicio)} → ${fmtD(c.fimUtil)} · ${c.diasCronograma} dias</span>${c.linhas.some(l => l.usouMinimo) ? `<span class="badge badge-info">${c.linhas.filter(l => l.usouMinimo).length} no mínimo do módulo</span>` : ''}${c.linhas.some(l => l.menorQue1) ? `<span class="badge badge-warning">${c.linhas.filter(l => l.menorQue1).length} com menos de 1 dia</span>` : ''}${icon('chevronDown', 'chev')}</summary>
+          <span class="muted">${fmtD(c.inicio)} → ${fmtD(c.fimUtil)} · ${c.diasCronograma} dias${c.fimAcompanhamento != null ? ` · acompanhamento até ${fmtD(c.fimAcompanhamento)}` : ''}</span>${c.linhas.some(l => l.usouMinimo) ? `<span class="badge badge-info">${c.linhas.filter(l => l.usouMinimo).length} no mínimo do módulo</span>` : ''}${c.linhas.some(l => l.menorQue1) ? `<span class="badge badge-warning">${c.linhas.filter(l => l.menorQue1).length} com menos de 1 dia</span>` : ''}${icon('chevronDown', 'chev')}</summary>
         <div class="table-wrap"><table class="table table-sm"><thead><tr><th>Módulo</th><th class="c">% do módulo</th><th class="c">Dias exatos</th><th class="c">Mínimo do módulo</th><th class="c">Dias úteis</th><th class="c">Início</th><th class="c">Fim</th><th>Observação</th></tr></thead>
-        <tbody>${c.linhas.map(l => `<tr><td><i class="sw" style="background:${Charts.corModulo(st, l.modulo.id)}"></i>${esc(l.modulo.nome)}</td><td class="c">${pct(l.pct)}</td><td class="c">${num(l.diasExatos, 1)}</td><td class="c">${l.minimo || '—'}</td><td class="c strong ${l.usouMinimo ? 'amber-t' : ''}">${l.diasUteis}</td><td class="c">${fmtD(l.inicio)}</td><td class="c">${fmtD(l.fim)}</td><td class="obs">${esc(l.observacao)}</td></tr>`).join('')}</tbody></table></div></details>`;
+        <tbody>${c.linhas.map(l => `<tr><td><i class="sw" style="background:${Charts.corModulo(st, l.modulo.id)}"></i>${esc(l.modulo.nome)}</td><td class="c">${pct(l.pct)}</td><td class="c">${num(l.diasExatos, 1)}</td><td class="c">${l.minimo || '—'}</td><td class="c strong ${l.usouMinimo ? 'amber-t' : ''}">${l.diasUteis}</td><td class="c">${fmtD(l.inicio)}</td><td class="c">${fmtD(l.fim)}</td><td class="obs">${esc(l.observacao)}</td></tr>`).join('')}${c.acompanhamento.map(a => `<tr class="acomp-row"><td><i class="sw sw-acomp" style="--c:${Charts.corFase(st, a.fase.id)}"></i>${esc(a.fase.nome)}</td><td class="c" colspan="3"><span class="muted">acompanhamento · ${pct(a.dedicacao)} de uma pessoa</span></td><td class="c strong">${a.diasUteis}</td><td class="c">${fmtD(a.inicio)}</td><td class="c">${fmtD(a.fim)}</td><td class="obs">Depois da entrega</td></tr>`).join('')}</tbody></table></div></details>`;
     }).join('');
     return `${cabecalho('cronograma', 'Cronograma calculado', 'Todo o planejamento sai daqui: cada módulo ocupa os seus dias, em sequência, e o último termina no fim de vigência. Mude as opções e veja o cronograma se refazer na hora.',
       `<button class="btn" data-act="print">${icon('print')}Imprimir</button><button class="btn" data-act="excel">${icon('download')}Excel</button>`)}
@@ -332,11 +364,11 @@
         ${stat('Módulos com menos de 1 dia', int(meio), st.config.menorQue1 === 'divide' ? 'dividem o dia com o vizinho' : 'contados como 1 dia inteiro', meio ? 'amber' : '')}</div>
       ${ok.length ? `<div class="card card-pad mt-3"><div class="card-title"><div><h3>Linha do tempo</h3><span class="hint">Passe o mouse numa barra para ver as datas do módulo. ◆ = fim de vigência. Nas escalas maiores, role para os lados.</span></div>
           <div class="gantt-tools"><span class="opt-l">Escala</span><div class="segmented" role="group">${Object.entries(Charts.ESCALAS).map(([k, e]) => `<button class="${escalaGantt() === k ? 'on' : ''}" data-act="gantt-escala" data-v="${k}">${e.nome}</button>`).join('')}</div></div></div>
-        ${Charts.gantt(st, ok, { escala: escalaGantt(), recuperacao: recMap })}${Charts.legendaModulos(st, new Set(ok.flatMap(c => c.linhas.map(l => l.modulo.id))))}${recs.length ? '<div class="legend"><span><i class="lg-perdido"></i>Dias de atraso (antes do início do planejamento)</span><span><i style="background:var(--red)"></i>Recuperação: pessoas a mais até o fim de vigência</span></div>' : ''}</div>`
+        ${Charts.gantt(st, ok, { escala: escalaGantt(), recuperacao: recMap })}${Charts.legendaModulos(st, new Set(ok.flatMap(c => c.linhas.map(l => l.modulo.id))))}${Charts.legendaFases(st, new Set(ok.flatMap(c => c.acompanhamento.map(a => a.fase.id))))}${recs.length ? '<div class="legend"><span><i class="lg-perdido"></i>Dias de atraso (antes do início do planejamento)</span><span><i style="background:var(--red)"></i>Recuperação: pessoas a mais até o fim de vigência</span></div>' : ''}</div>`
         : `<div class="card mt-3"><div class="empty">${icon('gantt')}<b>Nada para mostrar ainda</b><span>Informe os dias úteis e o fim de vigência dos projetos no <a href="#/projetos">passo 2</a>.</span></div></div>`}
       ${cardRecuperacao(recs)}
       <div class="card mt-3"><div class="card-head"><h3>Resumo por projeto</h3></div><div class="table-wrap"><table class="table table-sm">
-        <thead><tr><th>Projeto</th><th class="c">Dias úteis</th><th class="c">Fim de vigência</th><th class="c">Fim (dia útil)</th><th class="c">Início</th><th class="c">Dias no cronograma</th></tr></thead><tbody>${resumo}</tbody></table></div></div>
+        <thead><tr><th>Projeto</th><th class="c">Dias úteis</th><th class="c">Fim de vigência</th><th class="c">Fim (dia útil)</th><th class="c">Início</th><th class="c">Dias no cronograma</th><th class="c">Acompanhamento até</th></tr></thead><tbody>${resumo}</tbody></table></div></div>
       ${ok.length ? `<div class="row between mt-4 mb-2"><h2 class="sec-t m0">Módulos de cada projeto</h2><span class="row gap-1"><button class="btn btn-sm btn-ghost" data-act="det-all" data-v="1">Abrir todos</button><button class="btn btn-sm btn-ghost" data-act="det-all" data-v="0">Fechar todos</button></span></div><div class="col gap-2">${detalhes}</div>` : ''}
       ${navPassos('cronograma')}`;
   }
@@ -353,7 +385,8 @@
       if (!ls.length) return '';
       const id = 'al-' + p.id;
       const rec = linhas.find(l => l.tipo === 'Recuperacao' && l.projeto === p);
-      const esf = ls.reduce((s, l) => s + l.esforco, 0) + (rec ? rec.esforco : 0);
+      const acs = linhas.filter(l => l.tipo === 'Acompanhamento' && l.projeto === p);
+      const esf = ls.reduce((s, l) => s + l.esforco, 0) + (rec ? rec.esforco : 0) + acs.reduce((s, l) => s + l.esforco, 0);
       const datas = ls.filter(l => l.ini != null);
       const periodo = datas.length ? `${fmtD(Math.min(...datas.map(l => l.ini)))} → ${fmtD(Math.max(...datas.map(l => l.fim)))}` : 'sem datas';
       const origem = ls.some(l => l.origem === 'apertado') ? `<span class="badge badge-warning" data-tip="Começaria antes do início do planejamento: os módulos foram apertados até o fim de vigência">apertado × ${num(ls[0].fatorAperto, 1)}</span>`
@@ -371,7 +404,9 @@
           <td class="c">${pctIn(l.reap, `data-act="al-reap" data-p="${p.id}" data-m="${m.id}" data-k="ar-${k}"`, 'Reaproveitamento')}</td>
           <td class="c strong">${num(l.esforco, 1)}${l.perdido > 0.05 ? `<small class="muted d-block" data-tip="Parte do módulo que caía antes do início do planejamento: foi para a recuperação">${num(l.perdido, 1)} na recuperação</small>` : ''}</td><td class="c">${l.diasUteis || '—'}</td><td class="c strong">${l.diasUteis ? num(l.pessoas, 2) : '—'}</td></tr>`;
       }).join('') + (rec ? `<tr class="rec-row"><td><i class="sw" style="background:var(--red)"></i><b>Recuperação do atraso</b><small class="muted d-block">${rec.diasAtraso} dias úteis antes do planejamento</small></td><td class="c">${fmtD(rec.ini)}</td><td class="c">${fmtD(rec.fim)}</td><td class="c">—</td><td class="c">—</td>
-          <td class="c strong">${num(rec.esforco, 1)}</td><td class="c">${rec.diasUteis}</td><td class="c strong red">${num(rec.pessoas, 2)}<small class="d-block">${comoFicaRec(rec)}</small></td></tr>` : '');
+          <td class="c strong">${num(rec.esforco, 1)}</td><td class="c">${rec.diasUteis}</td><td class="c strong red">${num(rec.pessoas, 2)}<small class="d-block">${comoFicaRec(rec)}</small></td></tr>` : '')
+        + acs.map(a => `<tr class="acomp-row"><td><i class="sw sw-acomp" style="--c:${Charts.corFase(st, a.fase.id)}"></i>${esc(a.fase.nome)}<small class="muted d-block">acompanhamento depois da entrega${a.origem === 'antes do planejamento' ? ' · antes do planejamento' : ''}</small></td><td class="c">${fmtD(a.ini)}</td><td class="c">${fmtD(a.fim)}</td><td class="c">${a.diasModulo}</td><td class="c"><span class="muted" data-tip="Dedicação: quanto da pessoa a fase ocupa. Mude no passo 1.">${pct(a.dedicacao)}</span></td>
+          <td class="c strong">${num(a.esforco, 1)}</td><td class="c">${a.diasUteis || '—'}</td><td class="c strong">${a.diasUteis ? num(a.pessoas, 2) : '—'}</td></tr>`).join('');
       return `<details class="card det" data-det="${id}" ${aberto.has(id) ? 'open' : ''}><summary><span class="pdot" style="background:${p.cor}"></span><b>${esc(p.nome)}</b><span class="muted">${periodo}</span>${origem}<span class="sum-fte">${num(esf, 1)} pessoa-dias${maxP ? ` · até ${num(maxP, 1)} ${maxP < 1.05 && maxP > 0.95 ? 'pessoa' : 'pessoas'}` : ''}</span>${icon('chevronDown', 'chev')}</summary>
         <div class="apply-all"><span>Aplicar a todos os módulos deste projeto:</span>
           <span class="pct-in"><input class="input input-sm num-in" type="text" inputmode="decimal" autocomplete="off" min="0" max="100" step="5" placeholder="0" data-apply-r="${p.id}" aria-label="Reaproveitamento para todos"><i>%</i></span><button class="btn btn-sm" data-act="al-apply-r" data-p="${p.id}">Reaproveitamento</button></div>
@@ -443,6 +478,7 @@
       <div class="card mt-3"><div class="card-head"><h3>Tabela mês a mês</h3><span class="hint">Mude o FTE atual de um mês direto na tabela.</span></div>
         <div class="table-wrap"><table class="table table-sm t-cap"><thead><tr><th>Métrica</th>${th}</tr></thead><tbody>
           <tr><td class="strong">FTE necessário</td>${M.map(m => `<td class="c strong">${num(m.necessario, 1)}</td>`).join('')}</tr>
+          ${M.some(m => m.acompanhamento > 0) ? `<tr class="sub"><td>do acompanhamento depois da entrega</td>${M.map(m => `<td class="c">${m.acompanhamento > 0 ? num(m.acompanhamento, 1) : ''}</td>`).join('')}</tr>` : ''}
           ${temRec ? `<tr class="sub"><td>da recuperação de atraso</td>${M.map(m => `<td class="c ${m.recuperacao > 0 ? 'red' : 'muted'}">${m.recuperacao > 0 ? num(m.recuperacao, 1) : ''}</td>`).join('')}</tr>` : ''}
           ${linhaProj}
           <tr><td class="strong">FTE atual</td>${M.map(m => `<td class="c"><input class="input input-xs ${st.fteAtual[m.mes] != null ? 'mexido' : ''}" type="text" inputmode="decimal" autocomplete="off" min="0" step="0.5" data-act="fte-mes" data-mes="${m.mes}" data-k="fm-${m.mes}" value="${m.atual}" aria-label="FTE atual em ${Charts.mesCurto(m.mes)}"></td>`).join('')}</tr>
@@ -640,6 +676,10 @@
   const ON_CHANGE = {
     'mod-nome': (e, d) => Store.set(() => { Store.modulo(d.id).nome = e.target.value.trim() || 'Módulo'; }),
     'mod-ativo': (e, d) => Store.set(() => { Store.modulo(d.id).ativo = e.target.checked; }),
+    'ac-nome': (e, d) => Store.set(s => { fase(s, d.id).nome = e.target.value.trim() || 'Acompanhamento'; }),
+    'ac-ativo': (e, d) => Store.set(s => { fase(s, d.id).ativo = e.target.checked; }),
+    'ac-dias': (e, d) => numeroOk(e) && Store.set(s => { fase(s, d.id).dias = lerNum(e.target.value); }),
+    'ac-ded': (e, d) => numeroOk(e) && Store.set(s => { fase(s, d.id).dedicacao = Math.min(1, lerPct(e.target.value) || 0); }),
     'item-nome': (e, d) => Store.set(() => { Store.modulo(d.mod).itens.find(i => i.id === d.item).nome = e.target.value; }),
     'item-dias': (e, d) => numeroOk(e) && Store.set(() => { Store.modulo(d.mod).itens.find(i => i.id === d.item).dias = lerNum(e.target.value); }),
     'proj-nome': (e, d) => Store.set(() => { proj(d.id).nome = e.target.value.trim() || 'Projeto'; }),
@@ -665,7 +705,14 @@
     'fer-nome': (e, d) => Store.set(s => { s.nomesFeriados[d.d] = e.target.value.trim(); if (!s.nomesFeriados[d.d]) delete s.nomesFeriados[d.d]; }),
   };
 
+  const fase = (s, id) => s.acompanhamento.find(f => f.id === id);
+  const moverFase = (id, dir) => Store.set(s => { const a = s.acompanhamento, i = a.findIndex(f => f.id === id), j = i + dir; if (i < 0 || j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; });
   const ON_CLICK = {
+    'ac-add': () => { Store.set(s => { s.acompanhamento.push({ id: Store.uid('a'), nome: 'Nova fase', dias: '', dedicacao: 0.5, ativo: true }); }); focarUltimo('[data-act="ac-nome"]'); },
+    'ac-sugestao': () => Store.set(s => { SUGESTAO_ACOMP.forEach(([nome, dias, dedicacao]) => s.acompanhamento.push({ id: Store.uid('a'), nome, dias, dedicacao, ativo: true })); }),
+    'ac-up': d => moverFase(d.id, -1),
+    'ac-down': d => moverFase(d.id, 1),
+    'ac-del': async d => { const f = fase(S(), d.id); if (await UI.confirm({ title: `Excluir a fase “${f.nome}”?`, message: 'Ela sai do acompanhamento de todos os projetos.', confirmText: 'Excluir', danger: true })) Store.set(s => { s.acompanhamento = s.acompanhamento.filter(x => x.id !== d.id); s.projetos.forEach(p => { if (p.acomp) delete p.acomp[d.id]; }); }); },
     'gantt-escala': d => { try { localStorage.setItem(KEY_ESCALA, d.v); } catch (e) { /* sem acesso */ } render(); const n = document.querySelector('[data-scroll="gantt"]'); if (n) n.scrollLeft = 0; },
     'mod-add': () => { Store.set(s => { const id = Store.uid('m'); s.modulos.push({ id, nome: 'Novo módulo', ativo: true, itens: [{ id: Store.uid('i'), nome: '', dias: '' }] }); }); focarUltimo('[data-act="mod-nome"]'); },
     'mod-up': d => Store.set(s => mover(s.modulos, d.id, -1)),

@@ -15,6 +15,12 @@
       { id: 'm4', nome: 'Testes', ativo: true, itens: [it('i7', 'Testes integrados', 5), it('i8', 'Homologação com o negócio', 4)] },
       { id: 'm5', nome: 'Implantação', ativo: true, itens: [it('i9', 'Treinamento', 1), it('i10', 'Virada e acompanhamento', 2)] },
     ],
+    acompanhamento: [
+      { id: 'a1', nome: 'Apoio a TI no desenvolvimento e dúvidas', dias: 20, dedicacao: 0.3, ativo: true },
+      { id: 'a2', nome: 'Acompanhamento dos testes de QA', dias: 10, dedicacao: 0.5, ativo: true },
+      { id: 'a3', nome: 'Publicação em produção', dias: 3, dedicacao: 0.5, ativo: true },
+      { id: 'a4', nome: 'Piloto', dias: 15, dedicacao: 0.25, ativo: true },
+    ],
     projetos: [
       { id: 'p1', nome: 'Portal do cliente', dias: 110, fim: '2027-06-30', cor: '#006729', modulos: {} },
       { id: 'p2', nome: 'Aplicativo de vendas', dias: 80, fim: '2027-04-30', cor: '#00A3A8', modulos: {} },

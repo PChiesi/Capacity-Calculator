@@ -54,6 +54,7 @@
         <li><b>Considerar</b> desligado tira o módulo do cálculo (de todos os projetos) sem apagá-lo. O peso dos demais é recalculado.</li>
         <li>As setas mudam a <b>ordem</b>: no cronograma, os módulos entram nessa sequência.</li>
         <li><b>+ Item</b> acrescenta um item ao módulo; <b>Novo módulo</b> cria outro. A lixeira exclui.</li>
+        <li><b>Acompanhamento depois da entrega</b> (card no fim da tela): o fim de vigência é a entrega das especificações, mas a pessoa ainda acompanha o projeto por um tempo. Cadastre as fases (ex.: apoio a TI e dúvidas, testes de QA, publicação em produção, piloto) com <b>dias úteis</b> e <b>dedicação</b>, a parte de uma pessoa que a fase ocupa (30% = 0,3 pessoa). As fases vêm uma depois da outra, a partir do dia útil seguinte ao fim de vigência. <b>Esforço</b> = dias × dedicação. Para tirar uma fase de um projeto, desmarque em <i>Módulos</i> no passo 2. <i>Usar sugestão</i> cria quatro fases prontas para ajustar.</li>
       </ul>` },
     { id: 'projetos', grupo: 'passos', titulo: 'Passo 2 · Projetos e fim de vigência', html: `
       <ul>
@@ -170,6 +171,11 @@
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
+    { versao: '1.7', data: '2026-12-16', titulo: 'Acompanhamento depois da entrega', itens: [
+      { tipo: 'novo', secao: 'modulos', texto: 'Fases de acompanhamento depois da entrega, configuráveis como os módulos: nome, dias úteis e dedicação (% de uma pessoa). Ex.: apoio a TI e dúvidas, testes de QA, publicação em produção e piloto. Há uma sugestão pronta para começar.' },
+      { tipo: 'novo', secao: 'cronograma', texto: 'O fim de vigência é a entrega das especificações: as fases de acompanhamento vêm uma depois da outra, a partir do dia útil seguinte, e aparecem listradas na linha do tempo. O resumo mostra até quando vai o acompanhamento.' },
+      { tipo: 'novo', secao: 'capacity', texto: 'O acompanhamento entra no esforço (dias × dedicação), na capacity (com linha própria na tabela) e no Excel. Cada projeto pode desligar fases em Módulos, no passo 2.' },
+    ] },
     { versao: '1.6', data: '2026-12-16', titulo: 'Mínimo de dias por módulo no cronograma', itens: [
       { tipo: 'novo', secao: 'cronograma', texto: 'Cada módulo usa no mínimo os dias informados no passo 1. Se a proporção do projeto der menos (ex.: 18 num módulo de 20), vale o mínimo (20); se der 20 ou mais, vale a conta. O cronograma é refeito pelos módulos e encaixado até o fim de vigência, começando antes quando precisa. Os passos 2 e 3 apontam os projetos que não couberam e mostram o replanejado.' },
       { tipo: 'melhoria', secao: 'cronograma', texto: 'Nova opção "Mínimo do módulo" (Usar os dias do módulo, padrão, ou Só a proporção), coluna "Mínimo do módulo" no detalhe e indicador "Módulos no mínimo".' },
