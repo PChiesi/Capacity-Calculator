@@ -4,6 +4,10 @@ Tudo o que mudou no Capacity Calculator, versão por versão (do mais recente pa
 O mesmo conteúdo aparece na ferramenta em **Manual › Histórico de alterações** (`#/manual/historico`).
 Gerado por `node tools/gerar-changelog.js` a partir de `assets/js/manual.js` — edite lá, não aqui.
 
+## v1.8 — 16/12/2026 · Acompanhamento com o tempo de cada projeto
+
+- **Melhoria:** As fases de acompanhamento são criadas uma vez, no passo 1, e cada projeto tem os seus dias e a sua dedicação: botão Acompanhamento no passo 2. Campo vazio usa o padrão do passo 1; dá para ligar ou desligar fases por projeto e voltar ao padrão. _(Manual: Passo 2 · Projetos e fim de vigência)_
+
 ## v1.7 — 16/12/2026 · Acompanhamento depois da entrega
 
 - **Novo:** Fases de acompanhamento depois da entrega, configuráveis como os módulos: nome, dias úteis e dedicação (% de uma pessoa). Ex.: apoio a TI e dúvidas, testes de QA, publicação em produção e piloto. Há uma sugestão pronta para começar. _(Manual: Passo 1 · Módulos e esforço)_

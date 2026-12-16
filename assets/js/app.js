@@ -243,8 +243,8 @@
       <td class="c"><span class="pct-in"><input class="input input-sm num-in" type="text" inputmode="decimal" autocomplete="off" min="0" max="100" step="5" data-act="ac-ded" data-id="${f.id}" data-k="ace-${f.id}" value="${+((Number(f.dedicacao) || 0) * 100).toFixed(2)}" aria-label="Dedicação"><i>%</i></span></td>
       <td class="c strong">${num((Number(f.dias) || 0) * (Number(f.dedicacao) || 0), 1)}</td>
       <td class="c"><button class="btn btn-ghost btn-icon btn-sm" data-act="ac-del" data-id="${f.id}" data-tip="Excluir fase">${icon('trash')}</button></td></tr>`).join('');
-    return `<div class="card mt-4"><div class="card-head"><h3>Acompanhamento depois da entrega</h3><span class="row gap-1">${fs.length ? '' : `<button class="btn btn-sm" data-act="ac-sugestao">${icon('puzzle')}Usar sugestão</button>`}<button class="btn btn-sm btn-primary" data-act="ac-add">${icon('plus')}Nova fase</button></span></div>
-      <p class="hint card-hint">O fim de vigência é a entrega das especificações. Depois dele, a pessoa ainda acompanha TI, QA, a publicação e o piloto, só que com parte do tempo. Cada fase vem depois da outra, a partir do dia útil seguinte ao fim de vigência. <b>Dedicação</b> = quanto da pessoa a fase ocupa (50% = meia pessoa). Desligue uma fase num projeto em <i>Módulos</i>, no passo 2.</p>
+    return `<div class="card mt-4"><div class="card-head"><h3>Acompanhamento depois da entrega <small class="muted">padrão</small></h3><span class="row gap-1">${fs.length ? '' : `<button class="btn btn-sm" data-act="ac-sugestao">${icon('puzzle')}Usar sugestão</button>`}<button class="btn btn-sm btn-primary" data-act="ac-add">${icon('plus')}Nova fase</button></span></div>
+      <p class="hint card-hint">O fim de vigência é a entrega das especificações. Depois dele, a pessoa ainda acompanha TI, QA, a publicação e o piloto, só que com parte do tempo. Cada fase vem depois da outra, a partir do dia útil seguinte ao fim de vigência. <b>Dedicação</b> = quanto da pessoa a fase ocupa (50% = meia pessoa). Aqui fica o <b>padrão</b>: cada projeto tem o seu tempo, ajustado no passo 2, no botão <i>Acompanhamento</i> (dias, dedicação e quais fases).</p>
       <div class="table-wrap"><table class="table t-mod t-acomp"><thead><tr><th>Ordem</th><th>Considerar</th><th>Fase</th><th class="c">Dias úteis</th><th class="c">Dedicação</th><th class="c">Esforço (pessoa-dias)</th><th></th></tr></thead>
       <tbody>${rows || `<tr><td colspan="7" class="muted c">Nenhuma fase: o recurso sai do projeto no fim de vigência. Use a sugestão ou crie as suas.</td></tr>`}</tbody>
       ${fs.length ? `<tfoot><tr><td colspan="3" class="r strong">Total por projeto</td><td class="c strong">${num(total, 0)}</td><td></td><td class="c strong">${num(esf, 1)}</td><td></td></tr></tfoot>` : ''}</table></div>
@@ -267,6 +267,8 @@
         <td><input class="input num-in" type="text" inputmode="decimal" autocomplete="off" min="0" step="1" data-act="proj-dias" data-id="${p.id}" data-k="pd-${p.id}" value="${p.dias === '' ? '' : p.dias}" aria-label="Dias úteis do projeto"></td>
         <td>${campoData(p.fim, `data-act="proj-fim" data-id="${p.id}" data-k="pf-${p.id}" aria-label="Fim de vigência"`, p.fim ? '' : 'falta')}</td>
         <td><button class="btn btn-sm" data-act="proj-mods" data-id="${p.id}" data-tip="Escolher os módulos deste projeto">${icon('puzzle')}${usados} de ${nMod}</button></td>
+        <td>${(() => { const fs = Calc.fasesDoProjeto(st, p); const dias = fs.reduce((a, x) => a + Math.ceil(x.dias - 1e-9), 0);
+          return `<button class="btn btn-sm ${fs.some(x => x.proprio) ? 'btn-tinted' : ''}" data-act="proj-acomp" data-id="${p.id}" data-tip="Dias e dedicação das fases de acompanhamento deste projeto">${icon('clock')}${fs.length ? `${fs.length} ${fs.length === 1 ? 'fase' : 'fases'} · ${dias} dias` : 'Nenhuma'}</button>`; })()}</td>
         <td>${prev}</td>
         <td class="c"><span class="row gap-0"><button class="btn btn-ghost btn-icon btn-sm" data-act="proj-dup" data-id="${p.id}" data-tip="Duplicar">${icon('copy')}</button><button class="btn btn-ghost btn-icon btn-sm" data-act="proj-del" data-id="${p.id}" data-tip="Excluir projeto">${icon('trash')}</button></span></td></tr>`;
     }).join('');
@@ -276,8 +278,8 @@
       ${avisoReplanejados(st)}
       ${sit.nSemFim ? dica(`<b>${sit.nSemFim} projeto(s) sem fim de vigência.</b> Eles ficam fora do cronograma; na alocação, valem as datas digitadas à mão (se houver).`, 'warn') : ''}
       <div class="card"><div class="table-wrap"><table class="table t-proj">
-        <thead><tr><th></th><th>Projeto</th><th>Dias úteis</th><th>Fim de vigência</th><th>Módulos</th><th>Cronograma calculado</th><th></th></tr></thead>
-        <tbody>${rows || `<tr><td colspan="7"><div class="empty">${icon('folder')}<b>Nenhum projeto</b><span>Clique em Novo projeto.</span></div></td></tr>`}</tbody></table></div>
+        <thead><tr><th></th><th>Projeto</th><th>Dias úteis</th><th>Fim de vigência</th><th>Módulos</th><th>Acompanhamento</th><th>Cronograma calculado</th><th></th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="8"><div class="empty">${icon('folder')}<b>Nenhum projeto</b><span>Clique em Novo projeto.</span></div></td></tr>`}</tbody></table></div>
         <div class="add-fim"><button class="btn btn-primary" data-act="proj-add">${icon('plus')}Novo projeto</button></div></div>
       <div class="grid-2 mt-4">
         ${dica('<b>Fim de vigência em fim de semana ou feriado?</b> O cálculo usa o dia útil anterior, como na planilha. Um projeto sem dias úteis fica em branco no cronograma.')}
@@ -290,22 +292,64 @@
     const st = S(), p = Store.projeto(id);
     if (!p) return;
     const ativos = st.modulos.filter(m => m.ativo !== false);
-    const fases = (st.acompanhamento || []).filter(f => f.ativo !== false);
-    p.acomp = p.acomp || {};
     UI.modal({
-      title: `Módulos de ${p.nome}`, subtitle: 'Desmarque os módulos e as fases de acompanhamento que este projeto não usa. O peso dos módulos restantes é recalculado só para ele.',
+      title: `Módulos de ${p.nome}`, subtitle: 'Desmarque os módulos que este projeto não usa. O peso dos demais é recalculado só para ele.',
       body: `<div class="chk-list">${ativos.map(m => `<label class="checkbox"><input type="checkbox" value="${m.id}" ${p.modulos[m.id] && p.modulos[m.id].ativo === false ? '' : 'checked'}><i class="sw" style="background:${Charts.corModulo(st, m.id)}"></i>${esc(m.nome)} <small class="muted">${num(Calc.diasModulo(m), 0)} dias</small></label>`).join('')}</div>
-        ${fases.length ? `<h4 class="mt-3 mb-2">Acompanhamento depois da entrega</h4><div class="chk-list chk-acomp">${fases.map(f => `<label class="checkbox"><input type="checkbox" value="${f.id}" ${p.acomp[f.id] && p.acomp[f.id].ativo === false ? '' : 'checked'}><i class="sw sw-acomp" style="--c:${Charts.corFase(st, f.id)}"></i>${esc(f.nome)} <small class="muted">${num(Number(f.dias) || 0, 0)} dias · ${pct(Number(f.dedicacao) || 0)}</small></label>`).join('')}</div>` : ''}
         <div class="row gap-1 mt-3"><button class="btn btn-sm" data-all="1">Marcar todos</button><button class="btn btn-sm" data-all="0">Desmarcar todos</button></div>`,
       foot: '<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>Salvar</button>',
       onMount(m) {
         m.el.querySelectorAll('[data-all]').forEach(b => { b.onclick = () => m.el.querySelectorAll('.chk-list input').forEach(c => { c.checked = b.dataset.all === '1'; }); });
         m.el.querySelector('[data-ok]').onclick = () => {
           Store.set(() => {
-            m.el.querySelectorAll('.chk-list:not(.chk-acomp) input').forEach(c => { p.modulos[c.value] = Object.assign({}, p.modulos[c.value], { ativo: c.checked }); });
-            m.el.querySelectorAll('.chk-acomp input').forEach(c => { p.acomp[c.value] = { ativo: c.checked }; });
+            m.el.querySelectorAll('.chk-list input').forEach(c => { p.modulos[c.value] = Object.assign({}, p.modulos[c.value], { ativo: c.checked }); });
           });
           m.close(); UI.toast('Módulos do projeto salvos');
+        };
+      },
+    });
+  }
+
+  /** Acompanhamento de um projeto: cada projeto tem o seu tempo; vazio = padrão do passo 1 */
+  function modalAcompProjeto(id) {
+    const st = S(), p = Store.projeto(id);
+    if (!p) return;
+    const fs = st.acompanhamento || [];
+    const o = f => (p.acomp && p.acomp[f.id]) || {};
+    const ligada = f => (o(f).ativo != null ? o(f).ativo !== false : f.ativo !== false);
+    const vv = v => (v === '' || v == null ? '' : v);
+    const body = fs.length ? `<p class="hint mb-2">Deixe em branco para usar o padrão do passo 1 (mostrado em cinza). As fases vêm uma depois da outra, a partir do dia útil seguinte ao fim de vigência${p.fim ? ` (${fmtIso(p.fim)})` : ''}.</p>
+      <div class="table-wrap"><table class="table table-sm t-acp"><thead><tr><th>Considerar</th><th>Fase</th><th class="c">Dias úteis</th><th class="c">Dedicação</th></tr></thead><tbody>
+      ${fs.map(f => `<tr data-fase="${f.id}"><td><label class="switch"><input type="checkbox" data-c ${ligada(f) ? 'checked' : ''}><span></span></label></td>
+        <td><i class="sw sw-acomp" style="--c:${Charts.corFase(st, f.id)}"></i>${esc(f.nome)}</td>
+        <td class="c"><input class="input input-sm num-in" type="text" inputmode="decimal" autocomplete="off" data-d value="${vv(o(f).dias)}" placeholder="${f.dias === '' ? '0' : f.dias}" aria-label="Dias úteis"></td>
+        <td class="c"><span class="pct-in"><input class="input input-sm num-in" type="text" inputmode="decimal" autocomplete="off" data-e value="${o(f).dedicacao === '' || o(f).dedicacao == null ? '' : +(o(f).dedicacao * 100).toFixed(2)}" placeholder="${+((Number(f.dedicacao) || 0) * 100).toFixed(2)}" aria-label="Dedicação"><i>%</i></span></td></tr>`).join('')}
+      </tbody></table></div>`
+      : `<div class="empty">${icon('clock')}<b>Nenhuma fase de acompanhamento</b><span>Crie as fases no <a href="#/modulos" data-close>passo 1</a>; depois ajuste o tempo de cada projeto aqui.</span></div>`;
+    UI.modal({
+      title: `Acompanhamento de ${p.nome}`, size: 'modal-acp', subtitle: 'Depois da entrega das especificações: quanto tempo e quanto da pessoa cada fase leva neste projeto.',
+      body,
+      foot: fs.length ? '<button class="btn btn-ghost" data-padrao>Voltar ao padrão</button><button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>Salvar</button>' : '<button class="btn" data-close>Fechar</button>',
+      onMount(m) {
+        const pad = m.el.querySelector('[data-padrao]');
+        if (pad) pad.onclick = () => m.el.querySelectorAll('tr[data-fase]').forEach(tr => { const f = fs.find(x => x.id === tr.dataset.fase); tr.querySelector('[data-c]').checked = f.ativo !== false; tr.querySelector('[data-d]').value = ''; tr.querySelector('[data-e]').value = ''; });
+        const ok = m.el.querySelector('[data-ok]');
+        if (ok) ok.onclick = () => {
+          const novo = {};
+          let erro = false;
+          m.el.querySelectorAll('tr[data-fase]').forEach(tr => {
+            const f = fs.find(x => x.id === tr.dataset.fase);
+            const d = lerNum(tr.querySelector('[data-d]').value), e = lerNum(tr.querySelector('[data-e]').value);
+            if ((tr.querySelector('[data-d]').value.trim() && d === '') || (tr.querySelector('[data-e]').value.trim() && e === '')) erro = true;
+            const c = tr.querySelector('[data-c]').checked;
+            const x = {};
+            if (c !== (f.ativo !== false)) x.ativo = c;
+            if (d !== '') x.dias = Math.max(0, d);
+            if (e !== '') x.dedicacao = Math.min(1, Math.max(0, e / 100));
+            if (Object.keys(x).length) novo[f.id] = x;
+          });
+          if (erro) { UI.toast('Use só números nos dias e na dedicação', 'error'); return; }
+          Store.set(() => { p.acomp = novo; });
+          m.close(); UI.toast('Acompanhamento do projeto salvo');
         };
       },
     });
@@ -349,7 +393,7 @@
       return `<details class="card det" data-det="${id}" ${aberto.has(id) ? 'open' : ''}><summary><span class="pdot" style="background:${c.projeto.cor}"></span><b>${esc(c.projeto.nome)}</b>
           <span class="muted">${fmtD(c.inicio)} → ${fmtD(c.fimUtil)} · ${c.diasCronograma} dias${c.fimAcompanhamento != null ? ` · acompanhamento até ${fmtD(c.fimAcompanhamento)}` : ''}</span>${c.linhas.some(l => l.usouMinimo) ? `<span class="badge badge-info">${c.linhas.filter(l => l.usouMinimo).length} no mínimo do módulo</span>` : ''}${c.linhas.some(l => l.menorQue1) ? `<span class="badge badge-warning">${c.linhas.filter(l => l.menorQue1).length} com menos de 1 dia</span>` : ''}${icon('chevronDown', 'chev')}</summary>
         <div class="table-wrap"><table class="table table-sm"><thead><tr><th>Módulo</th><th class="c">% do módulo</th><th class="c">Dias exatos</th><th class="c">Mínimo do módulo</th><th class="c">Dias úteis</th><th class="c">Início</th><th class="c">Fim</th><th>Observação</th></tr></thead>
-        <tbody>${c.linhas.map(l => `<tr><td><i class="sw" style="background:${Charts.corModulo(st, l.modulo.id)}"></i>${esc(l.modulo.nome)}</td><td class="c">${pct(l.pct)}</td><td class="c">${num(l.diasExatos, 1)}</td><td class="c">${l.minimo || '—'}</td><td class="c strong ${l.usouMinimo ? 'amber-t' : ''}">${l.diasUteis}</td><td class="c">${fmtD(l.inicio)}</td><td class="c">${fmtD(l.fim)}</td><td class="obs">${esc(l.observacao)}</td></tr>`).join('')}${c.acompanhamento.map(a => `<tr class="acomp-row"><td><i class="sw sw-acomp" style="--c:${Charts.corFase(st, a.fase.id)}"></i>${esc(a.fase.nome)}</td><td class="c" colspan="3"><span class="muted">acompanhamento · ${pct(a.dedicacao)} de uma pessoa</span></td><td class="c strong">${a.diasUteis}</td><td class="c">${fmtD(a.inicio)}</td><td class="c">${fmtD(a.fim)}</td><td class="obs">Depois da entrega</td></tr>`).join('')}</tbody></table></div></details>`;
+        <tbody>${c.linhas.map(l => `<tr><td><i class="sw" style="background:${Charts.corModulo(st, l.modulo.id)}"></i>${esc(l.modulo.nome)}</td><td class="c">${pct(l.pct)}</td><td class="c">${num(l.diasExatos, 1)}</td><td class="c">${l.minimo || '—'}</td><td class="c strong ${l.usouMinimo ? 'amber-t' : ''}">${l.diasUteis}</td><td class="c">${fmtD(l.inicio)}</td><td class="c">${fmtD(l.fim)}</td><td class="obs">${esc(l.observacao)}</td></tr>`).join('')}${c.acompanhamento.map(a => `<tr class="acomp-row"><td><i class="sw sw-acomp" style="--c:${Charts.corFase(st, a.fase.id)}"></i>${esc(a.fase.nome)}</td><td class="c" colspan="3"><span class="muted">acompanhamento · ${pct(a.dedicacao)} de uma pessoa${a.proprio ? ' · tempo deste projeto' : ''}</span></td><td class="c strong">${a.diasUteis}</td><td class="c">${fmtD(a.inicio)}</td><td class="c">${fmtD(a.fim)}</td><td class="obs">Depois da entrega</td></tr>`).join('')}</tbody></table></div></details>`;
     }).join('');
     return `${cabecalho('cronograma', 'Cronograma calculado', 'Todo o planejamento sai daqui: cada módulo ocupa os seus dias, em sequência, e o último termina no fim de vigência. Mude as opções e veja o cronograma se refazer na hora.',
       `<button class="btn" data-act="print">${icon('print')}Imprimir</button><button class="btn" data-act="excel">${icon('download')}Excel</button>`)}
@@ -724,6 +768,7 @@
     'proj-dup': d => Store.set(s => { const p = proj(d.id), i = s.projetos.indexOf(p); const c = Store.clone(p); c.id = Store.uid('p'); c.nome = p.nome + ' (cópia)'; c.cor = Store.proximaCor(); s.projetos.splice(i + 1, 0, c); }),
     'proj-del': async d => { const p = proj(d.id); if (await UI.confirm({ title: `Excluir o projeto “${p.nome}”?`, message: 'Some do cronograma, da alocação e da capacity.', confirmText: 'Excluir', danger: true })) Store.set(s => { s.projetos = s.projetos.filter(x => x.id !== d.id); }); },
     'proj-mods': d => modalModulosProjeto(d.id),
+    'proj-acomp': d => modalAcompProjeto(d.id),
     'cfg-antes': d => Store.set(s => { s.config.antesDoInicio = d.v; }),
     'cfg-cal': d => Store.set(s => { s.config.calendario = d.v; }),
     'cfg-minimo': d => Store.set(s => { s.config.minimoModulo = d.v; }),

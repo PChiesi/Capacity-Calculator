@@ -103,10 +103,17 @@
 
   /* ----- Acompanhamento depois da entrega ----- */
   const dedicacao = f => { const v = Number(f.dedicacao); return v > 0 ? Math.min(1, v) : 0; };
-  /** Fases de acompanhamento consideradas num projeto, na ordem */
+  /** Fases de acompanhamento de um projeto, na ordem. O passo 1 dá o padrão; cada projeto pode ligar ou
+      desligar a fase e ter os seus dias e a sua dedicação (p.acomp[id] = { ativo, dias, dedicacao }). */
   function fasesDoProjeto(state, p) {
     const sel = (p && p.acomp) || {};
-    return (state.acompanhamento || []).filter(f => f.ativo !== false && !(sel[f.id] && sel[f.id].ativo === false) && Number(f.dias) > 0);
+    const vale = v => v !== '' && v != null && !isNaN(Number(v));
+    return (state.acompanhamento || []).map(f => {
+      const o = sel[f.id] || {};
+      const ativo = o.ativo != null ? o.ativo !== false : f.ativo !== false;
+      return { fase: f, ativo, dias: vale(o.dias) ? Number(o.dias) : Number(f.dias) || 0, dedicacao: dedicacao(vale(o.dedicacao) ? o : f),
+        proprio: vale(o.dias) || vale(o.dedicacao) };
+    }).filter(x => x.ativo && x.dias > 0);
   }
 
   /* ----- Cronograma (aba Cronograma) ----- */
@@ -153,11 +160,11 @@
       });
       // acompanhamento depois da entrega: uma fase depois da outra, a partir do dia útil seguinte ao fim de vigência
       let ultimo = D;
-      out.acompanhamento = fasesDoProjeto(state, p).map(f => {
-        const dias = Math.max(1, Math.ceil(Number(f.dias) - 1e-9));
+      out.acompanhamento = fasesDoProjeto(state, p).map(x => {
+        const f = x.fase, dias = Math.max(1, Math.ceil(x.dias - 1e-9));
         const inicio = cal.workday(ultimo, 1), fim = cal.workday(inicio, dias - 1);
         ultimo = fim;
-        return { fase: f, diasUteis: dias, dedicacao: dedicacao(f), inicio, fim };
+        return { fase: f, diasUteis: dias, dedicacao: x.dedicacao, proprio: x.proprio, inicio, fim };
       });
       out.fimAcompanhamento = out.acompanhamento.length ? ultimo : null;
     }

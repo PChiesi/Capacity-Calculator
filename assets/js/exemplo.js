@@ -26,9 +26,9 @@
       { id: 'p2', nome: 'Aplicativo de vendas', dias: 80, fim: '2027-04-30', cor: '#00A3A8', modulos: {} },
       { id: 'p3', nome: 'Produto novo A', dias: 60, fim: '2027-08-31', cor: '#65A518', modulos: { m1: { reap: 0.5 }, m2: { reap: 0.5 } } },
       { id: 'p4', nome: 'Produto novo B', dias: 60, fim: '2027-10-29', cor: '#003960', modulos: { m1: { reap: 0.5 }, m2: { reap: 0.5 } } },
-      { id: 'p5', nome: 'Migração de base', dias: 140, fim: '2027-12-17', cor: '#D9822B', modulos: {} },
+      { id: 'p5', nome: 'Migração de base', dias: 140, fim: '2027-12-17', cor: '#D9822B', modulos: {}, acomp: { a1: { dias: 40 }, a4: { dias: 30, dedicacao: 0.5 } } },
       { id: 'p7', nome: 'Assinatura digital', dias: 70, fim: '2027-06-15', cor: '#7A5195', modulos: {} },
-      { id: 'p6', nome: 'Relatórios gerenciais', dias: 40, fim: '2027-05-31', cor: '#2E6EA6', modulos: { m5: { ativo: false } } },
+      { id: 'p6', nome: 'Relatórios gerenciais', dias: 40, fim: '2027-05-31', cor: '#2E6EA6', modulos: { m5: { ativo: false } }, acomp: { a2: { dias: 5 }, a4: { ativo: false } } },
     ],
     demandas: [
       { id: 'd1', nome: 'Sustentação', jornada: 'Chamados e ajustes', inicio: '2027-01-01', fim: '2027-12-31', horas: 6, reap: 0 },

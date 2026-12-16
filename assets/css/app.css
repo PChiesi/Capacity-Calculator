@@ -297,3 +297,6 @@ details.man-s { margin-bottom: 8px; }
 .legend .lg-t { font-weight: 600; color: var(--text-2); }
 .acomp-row td { background: color-mix(in srgb, var(--aqua, #00A3A8) 5%, transparent); }
 .t-acomp .mod-name input { min-width: 340px; }
+.btn.btn-tinted { border-color: var(--green-l, #65A518); color: var(--green, #006729); background: color-mix(in srgb, var(--green-l, #65A518) 10%, transparent); }
+.t-acp td { vertical-align: middle; } .t-acp .sw { margin-right: 6px; }
+.modal.modal-acp { width: min(720px, 94vw); max-width: 720px; } .t-acp .num-in { width: 72px; }

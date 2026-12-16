@@ -232,6 +232,13 @@ const f27 = Calc.feriadosSP(2027).map(f => f.data);
   igual('acompanhamento: aparece separado no mês', cap.meses[0].acompanhamento * 23, 3.1);
   st.projetos[0].acomp = { f1: { ativo: false } };
   igual('acompanhamento: desligado só neste projeto', Calc.cronograma(st, st.projetos[0]).acompanhamento.map(a => a.fase.id).join(), 'f2');
+  // cada projeto com o seu tempo: dias e dedicação próprios, e pode ligar uma fase desligada no padrão
+  st.projetos[0].acomp = { f2: { dias: 8, dedicacao: 0.4 }, f3: { ativo: true, dias: 2 } };
+  const cr2 = Calc.cronograma(st, st.projetos[0]);
+  igual('acompanhamento por projeto: fases f1, f2 e f3', cr2.acompanhamento.map(a => a.fase.id).join(), 'f1,f2,f3');
+  igual('acompanhamento por projeto: QA com 8 dias e 40%', cr2.acompanhamento[1].diasUteis + '/' + cr2.acompanhamento[1].dedicacao, '8/0.4');
+  igual('acompanhamento por projeto: f3 usa a dedicação padrão (100%) com 2 dias', cr2.acompanhamento[2].diasUteis + '/' + cr2.acompanhamento[2].dedicacao, '2/1');
+  igual('acompanhamento por projeto: fim em 02/04', iso(cr2.fimAcompanhamento), '2027-04-02');
 }
 
 /* 5) Exemplo: a soma da capacity fecha com o esforço de todas as linhas */
