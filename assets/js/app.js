@@ -234,7 +234,7 @@
       const usados = Calc.modulosDoProjeto(st, p).length;
       let prev = '<span class="badge">Informe os dias úteis</span>';
       if (cr.dias != null && !p.fim) prev = `<span class="badge badge-warning">Falta o fim de vigência</span>`;
-      else if (cr.inicio != null) prev = `<span class="prev"><span><b>${fmtD(cr.inicio)}</b> → ${fmtD(cr.fimUtil)}</span><small>${cr.diasCronograma} dias úteis no cronograma${cr.diasCronograma !== cr.dias ? ` (${cr.diasCronograma > cr.dias ? '+' : ''}${cr.diasCronograma - cr.dias} pelo mínimo de 1 dia por módulo)` : ''}</small></span>`;
+      else if (cr.inicio != null) prev = `<span class="prev"><span><b>${fmtD(cr.inicio)}</b> → ${fmtD(cr.fimUtil)}</span><small>${cr.diasCronograma} dias úteis no cronograma${cr.diasCronograma !== cr.dias ? ` (${cr.diasCronograma > cr.dias ? '+' : ''}${cr.diasCronograma - cr.dias} ${cr.linhas.some(l => l.usouMinimo) ? 'replanejado pelo mínimo dos módulos' : 'pelo mínimo de 1 dia por módulo'})` : ''}</small></span>`;
       return `<tr>
         <td><input type="color" class="color-in" data-act="proj-cor" data-id="${p.id}" value="${p.cor}" aria-label="Cor do projeto" data-tip="Cor do projeto nos gráficos"></td>
         <td><input class="input input-strong" data-act="proj-nome" data-id="${p.id}" data-k="pn-${p.id}" value="${esc(p.nome)}" aria-label="Nome do projeto"></td>
@@ -247,6 +247,7 @@
     const sit = situacao();
     return `${cabecalho('projetos', 'Projetos e fim de vigência', 'Diga quais projetos vão ser calculados, quantos dias úteis cada um leva e a data de fim de vigência. Os dias de cada projeto são distribuídos pelos módulos de acordo com o peso do passo 1.',
       `<button class="btn btn-primary" data-act="proj-add">${icon('plus')}Novo projeto</button>`)}
+      ${avisoReplanejados(st)}
       ${sit.nSemFim ? dica(`<b>${sit.nSemFim} projeto(s) sem fim de vigência.</b> Eles ficam fora do cronograma; na alocação, valem as datas digitadas à mão (se houver).`, 'warn') : ''}
       <div class="card"><div class="table-wrap"><table class="table t-proj">
         <thead><tr><th></th><th>Projeto</th><th>Dias úteis</th><th>Fim de vigência</th><th>Módulos</th><th>Cronograma calculado</th><th></th></tr></thead>
@@ -292,6 +293,9 @@
       <div class="opt"><span class="opt-l">${icon('clock')}Módulo com menos de 1 dia</span>${seg('cfg-meio', cfg.menorQue1, [
         ['inteiro', 'Conta 1 dia inteiro', 'Todo módulo tem pelo menos 1 dia; o projeto pode começar antes'],
         ['divide', 'Divide o dia', 'O módulo divide o dia com o vizinho; o projeto fica com os dias exatos']])}</div>
+      <div class="opt"><span class="opt-l">${icon('flag')}Mínimo do módulo</span>${seg('cfg-minimo', cfg.minimoModulo === 'nao' ? 'nao' : 'usar', [
+        ['usar', 'Usar os dias do módulo', 'Se a proporção der menos dias que os informados no passo 1, vale o mínimo do módulo e o projeto começa antes (o fim de vigência não muda)'],
+        ['nao', 'Só a proporção', 'Os dias do projeto são divididos só pela proporção, mesmo que um módulo fique abaixo dos seus dias']])}</div>
     </div>`;
   }
 
@@ -303,25 +307,28 @@
     const recMap = new Map(recs.map(r => [r.projeto.id, r]));
     const ini = ok.length ? Math.min(...ok.map(c => c.inicio)) : null;
     const fim = ok.length ? Math.max(...ok.map(c => c.fimUtil)) : null;
-    const meio = crs.reduce((s, c) => s + c.linhas.filter(l => l.observacao).length, 0);
+    const meio = crs.reduce((s, c) => s + c.linhas.filter(l => l.menorQue1).length, 0);
+    const minimos = crs.reduce((s, c) => s + c.linhas.filter(l => l.usouMinimo).length, 0);
     const resumo = crs.map(c => `<tr class="${c.inicio == null ? 'off' : ''}"><td><span class="pdot" style="background:${c.projeto.cor}"></span><b>${esc(c.projeto.nome)}</b></td>
       <td class="c">${c.dias == null ? '—' : int(c.dias)}</td><td class="c">${c.projeto.fim ? fmtIso(c.projeto.fim) : '<span class="badge badge-warning">sem data</span>'}</td>
-      <td class="c">${fmtD(c.fimUtil)}</td><td class="c strong">${fmtD(c.inicio)}</td><td class="c">${c.diasCronograma == null ? '—' : int(c.diasCronograma)}</td></tr>`).join('');
+      <td class="c">${fmtD(c.fimUtil)}</td><td class="c strong">${fmtD(c.inicio)}</td><td class="c ${c.diasCronograma > c.dias ? 'amber-t strong' : ''}" ${c.diasCronograma > c.dias ? `data-tip="Os módulos pedem mais dias que os ${int(c.dias)} informados: vale o mínimo de cada módulo e o projeto começa antes"` : ''}>${c.diasCronograma == null ? '—' : int(c.diasCronograma)}</td></tr>`).join('');
     const detalhes = ok.map(c => {
       const id = 'cr-' + c.projeto.id;
       return `<details class="card det" data-det="${id}" ${aberto.has(id) ? 'open' : ''}><summary><span class="pdot" style="background:${c.projeto.cor}"></span><b>${esc(c.projeto.nome)}</b>
-          <span class="muted">${fmtD(c.inicio)} → ${fmtD(c.fimUtil)} · ${c.diasCronograma} dias</span>${c.linhas.some(l => l.observacao) ? `<span class="badge badge-warning">${c.linhas.filter(l => l.observacao).length} com menos de 1 dia</span>` : ''}${icon('chevronDown', 'chev')}</summary>
-        <div class="table-wrap"><table class="table table-sm"><thead><tr><th>Módulo</th><th class="c">% do módulo</th><th class="c">Dias exatos</th><th class="c">Dias úteis</th><th class="c">Início</th><th class="c">Fim</th><th>Observação</th></tr></thead>
-        <tbody>${c.linhas.map(l => `<tr><td><i class="sw" style="background:${Charts.corModulo(st, l.modulo.id)}"></i>${esc(l.modulo.nome)}</td><td class="c">${pct(l.pct)}</td><td class="c">${num(l.diasExatos, 1)}</td><td class="c strong">${l.diasUteis}</td><td class="c">${fmtD(l.inicio)}</td><td class="c">${fmtD(l.fim)}</td><td class="obs">${esc(l.observacao)}</td></tr>`).join('')}</tbody></table></div></details>`;
+          <span class="muted">${fmtD(c.inicio)} → ${fmtD(c.fimUtil)} · ${c.diasCronograma} dias</span>${c.linhas.some(l => l.usouMinimo) ? `<span class="badge badge-info">${c.linhas.filter(l => l.usouMinimo).length} no mínimo do módulo</span>` : ''}${c.linhas.some(l => l.menorQue1) ? `<span class="badge badge-warning">${c.linhas.filter(l => l.menorQue1).length} com menos de 1 dia</span>` : ''}${icon('chevronDown', 'chev')}</summary>
+        <div class="table-wrap"><table class="table table-sm"><thead><tr><th>Módulo</th><th class="c">% do módulo</th><th class="c">Dias exatos</th><th class="c">Mínimo do módulo</th><th class="c">Dias úteis</th><th class="c">Início</th><th class="c">Fim</th><th>Observação</th></tr></thead>
+        <tbody>${c.linhas.map(l => `<tr><td><i class="sw" style="background:${Charts.corModulo(st, l.modulo.id)}"></i>${esc(l.modulo.nome)}</td><td class="c">${pct(l.pct)}</td><td class="c">${num(l.diasExatos, 1)}</td><td class="c">${l.minimo || '—'}</td><td class="c strong ${l.usouMinimo ? 'amber-t' : ''}">${l.diasUteis}</td><td class="c">${fmtD(l.inicio)}</td><td class="c">${fmtD(l.fim)}</td><td class="obs">${esc(l.observacao)}</td></tr>`).join('')}</tbody></table></div></details>`;
     }).join('');
     return `${cabecalho('cronograma', 'Cronograma calculado', 'Todo o planejamento sai daqui: cada módulo ocupa os seus dias, em sequência, e o último termina no fim de vigência. Mude as opções e veja o cronograma se refazer na hora.',
       `<button class="btn" data-act="print">${icon('print')}Imprimir</button><button class="btn" data-act="excel">${icon('download')}Excel</button>`)}
       ${opcoesCalculo()}
+      ${avisoReplanejados(st)}
       ${(() => { const a = projetosAntes(st); if (!a.length) return ''; const modo = modoAntes(st.config);
         return dica(`<b>${a.length === 1 ? '1 projeto começaria' : a.length + ' projetos começariam'} antes do início do planejamento (${fmtD(Calc.inicioPlanejamento(st.config))}):</b> ${a.map(c => `${esc(c.projeto.nome)} (${fmtD(c.inicio)})`).join(', ')}. ${modo === 'recuperar' ? 'O cronograma continua igual e o trabalho dos dias que ficaram para trás vira uma <b>recuperação</b>, com pessoas a mais até o fim de vigência (veja abaixo e na linha do tempo).' : modo === 'apertar' ? 'Na alocação e na capacity, os módulos deles são <b>apertados</b> até o fim de vigência, com mais pessoas ao mesmo tempo.' : 'Na capacity, o trabalho de antes é considerado <b>já feito</b>.'} Mude isso no <a href="#/capacity">passo 5</a>.`, 'warn'); })()}
       <div class="kpis mt-3">${stat('Projetos no cronograma', `${ok.length}<small>/${crs.length}</small>`, crs.length - ok.length ? `${crs.length - ok.length} sem fim de vigência ou dias` : 'todos calculados')}
         ${stat('Primeiro início', fmtD(ini), ini != null ? 'o projeto que começa antes' : '')}
         ${stat('Último fim', fmtD(fim), fim != null ? 'o fim de vigência mais distante' : '')}
+        ${stat('Módulos no mínimo', int(minimos), st.config.minimoModulo === 'nao' ? 'opção desligada: só a proporção' : 'a proporção deu menos que os dias do módulo', minimos ? 'amber' : '')}
         ${stat('Módulos com menos de 1 dia', int(meio), st.config.menorQue1 === 'divide' ? 'dividem o dia com o vizinho' : 'contados como 1 dia inteiro', meio ? 'amber' : '')}</div>
       ${ok.length ? `<div class="card card-pad mt-3"><div class="card-title"><div><h3>Linha do tempo</h3><span class="hint">Passe o mouse numa barra para ver as datas do módulo. ◆ = fim de vigência. Nas escalas maiores, role para os lados.</span></div>
           <div class="gantt-tools"><span class="opt-l">Escala</span><div class="segmented" role="group">${Object.entries(Charts.ESCALAS).map(([k, e]) => `<button class="${escalaGantt() === k ? 'on' : ''}" data-act="gantt-escala" data-v="${k}">${e.nome}</button>`).join('')}</div></div></div>
@@ -457,6 +464,13 @@
         ${bt('apertar', 'Apertar os módulos', 'Os módulos são apertados entre o início do planejamento e o fim de vigência, na mesma ordem, com mais pessoas ao mesmo tempo')}
         ${bt('ignorar', 'Considerar já feito', 'O trabalho de antes já foi feito: só conta o que cai a partir do início do planejamento')}</div></div>
     </div>`;
+  }
+  /** Projetos em que a proporção deixou módulos abaixo do mínimo: o app aponta e mostra o replanejado */
+  function avisoReplanejados(st) {
+    const lista = st.projetos.map(p => Calc.cronograma(st, p)).filter(c => c.linhas.some(l => l.usouMinimo));
+    if (!lista.length) return '';
+    const item = c => `<li><b>${esc(c.projeto.nome)}</b>: informado ${int(c.dias)} dias úteis, <b>replanejado para ${int(c.diasCronograma)}</b>${c.inicio != null ? ` (começa em ${fmtD(c.inicio)})` : ''}. ${c.linhas.filter(l => l.usouMinimo).map(l => `${esc(l.modulo.nome)} ${l.proporcao} → ${l.diasUteis}`).join(' · ')}</li>`;
+    return dica(`<b>${lista.length === 1 ? '1 projeto não coube' : lista.length + ' projetos não couberam'} nos dias úteis informados.</b> Pela proporção, alguns módulos ficariam abaixo do mínimo deles (passo 1), então o cronograma foi replanejado com o mínimo e encaixado até o fim de vigência:<ul class="plain-list">${lista.map(item).join('')}</ul>Para ver só a proporção, mude a opção <b>Mínimo do módulo</b> no <a href="#/cronograma">passo 3</a>.`, 'warn');
   }
   const modoAntes = cfg => (cfg.antesDoInicio === 'ignorar' || cfg.antesDoInicio === 'apertar' ? cfg.antesDoInicio : 'recuperar');
   /** "1 pessoa por 30 dias + 1 por 20 dias" */
@@ -665,6 +679,7 @@
     'proj-mods': d => modalModulosProjeto(d.id),
     'cfg-antes': d => Store.set(s => { s.config.antesDoInicio = d.v; }),
     'cfg-cal': d => Store.set(s => { s.config.calendario = d.v; }),
+    'cfg-minimo': d => Store.set(s => { s.config.minimoModulo = d.v; }),
     'cfg-meio': d => Store.set(s => { s.config.menorQue1 = d.v; }),
     'det-all': d => { document.querySelectorAll('details[data-det]').forEach(el => { el.open = d.v === '1'; if (el.open) aberto.add(el.dataset.det); else aberto.delete(el.dataset.det); }); },
     'al-apply-r': d => { const inp = document.querySelector(`[data-apply-r="${d.p}"]`); const r = lerPct(inp.value); Store.set(s => { const p = proj(d.p); Calc.modulosDoProjeto(s, p).forEach(({ modulo }) => { modCfg(p, modulo.id).reap = r; }); }); UI.toast('Reaproveitamento aplicado a todos os módulos'); },

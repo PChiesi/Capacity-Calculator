@@ -290,3 +290,4 @@ details.man-s { margin-bottom: 8px; }
 .card-rec .card-head h3 { display: inline-flex; align-items: center; gap: 6px; color: var(--danger-500); }
 .card-rec .card-head h3 svg { width: 18px; height: 18px; }
 .rec-row td { background: color-mix(in srgb, var(--red) 6%, transparent); }
+.amber-t { color: var(--warning-500, #B26B00); }

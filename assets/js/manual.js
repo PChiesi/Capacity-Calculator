@@ -67,7 +67,8 @@
       <ul>
         <li>Duas opções no alto, que valem para todos os projetos:
           <ul><li><b>Considerar:</b> <i>Dias úteis + feriados</i> (pula fins de semana e feriados da lista; planilha "Sim"), <i>Só dias úteis</i> (pula só sábados e domingos; planilha "Não") ou <i>Dias corridos</i> (todos os dias contam).</li>
-          <li><b>Módulo com menos de 1 dia:</b> <i>Conta 1 dia inteiro</i> (todo módulo tem pelo menos 1 dia e o projeto pode começar antes) ou <i>Divide o dia</i> (o módulo divide o dia com o vizinho e o projeto fica com os dias exatos).</li></ul></li>
+          <li><b>Módulo com menos de 1 dia:</b> <i>Conta 1 dia inteiro</i> (todo módulo tem pelo menos 1 dia e o projeto pode começar antes) ou <i>Divide o dia</i> (o módulo divide o dia com o vizinho e o projeto fica com os dias exatos).</li>  <li><b>Mínimo do módulo</b> (padrão: usar): os dias do projeto são divididos pela proporção dos módulos, mas nenhum módulo fica com menos dias que os informados no passo 1. Ex.: o módulo Produtos tem 20 dias; se a proporção der 18, vale 20; se der 20 ou mais, vale a conta. O fim de vigência não muda: o projeto passa a começar antes, e a coluna <b>Dias no cronograma</b> do resumo fica em destaque. Os passos 2 e 3 avisam quais projetos não couberam nos dias informados e mostram o replanejado (ex.: informado 30, replanejado para 40; Levantamento 4 → 6). Em <b>Só a proporção</b>, vale só a conta.</li>
+      </ul></li>
         <li>Indicadores: projetos calculados, primeiro início, último fim e módulos com menos de 1 dia.</li>
         <li><b>Linha do tempo</b>: uma linha por projeto, com os módulos coloridos em sequência e ◆ no fim de vigência. Passe o mouse numa barra para ver as datas. Em <b>Escala</b> você escolhe como ver: <b>Caber na tela</b> (tudo de uma vez), <b>Trimestres</b>, <b>Meses</b> ou <b>Semanas</b>. Nas escalas mais abertas a linha do tempo rola para o lado e os nomes dos projetos ficam fixos à esquerda. A escolha fica salva neste navegador.</li>
         <li><b>Resumo por projeto</b> e <b>Módulos de cada projeto</b> (abra um projeto para ver % do módulo, dias exatos, dias úteis, início, fim e a observação).</li>
@@ -102,7 +103,7 @@
     /* ---------------- Cálculo ---------------- */
     { id: 'calc-peso', grupo: 'calculo', titulo: 'Peso dos módulos e dias de cada módulo', html: `
       <ul>
-        <li><b>Peso do módulo</b> = dias do módulo ÷ soma dos dias dos módulos considerados. Ex.: Construção 32 ÷ 85 = 37,6%.</li>
+        <li><b>Peso do módulo</b> = dias do módulo ÷ soma dos dias dos módulos considerados. Ex.: Construção 15 ÷ 40 = 37,5%.</li>
         <li><b>Dias exatos</b> = dias do projeto × peso. Ex.: Aplicativo de vendas 80 × 37,6% = 30,1.</li>
         <li><b>Dias úteis</b> usam arredondamento acumulado, como a planilha: <i>I</i> = ARRED(dias × soma dos pesos antes do módulo), <i>J</i> = ARRED(dias × soma dos pesos até ele); dias úteis = <i>J − I</i>. Assim a soma fecha no total do projeto.</li>
         <li>Se <i>J − I</i> der menos de 1: em <i>Conta 1 dia inteiro</i> o módulo fica com 1 dia (o projeto ganha dias e começa antes); em <i>Divide o dia</i> ele fica com 0 e divide o dia com o módulo vizinho. A coluna Observação avisa.</li>
@@ -169,6 +170,10 @@
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
+    { versao: '1.6', data: '2026-12-16', titulo: 'Mínimo de dias por módulo no cronograma', itens: [
+      { tipo: 'novo', secao: 'cronograma', texto: 'Cada módulo usa no mínimo os dias informados no passo 1. Se a proporção do projeto der menos (ex.: 18 num módulo de 20), vale o mínimo (20); se der 20 ou mais, vale a conta. O cronograma é refeito pelos módulos e encaixado até o fim de vigência, começando antes quando precisa. Os passos 2 e 3 apontam os projetos que não couberam e mostram o replanejado.' },
+      { tipo: 'melhoria', secao: 'cronograma', texto: 'Nova opção "Mínimo do módulo" (Usar os dias do módulo, padrão, ou Só a proporção), coluna "Mínimo do módulo" no detalhe e indicador "Módulos no mínimo".' },
+    ] },
     { versao: '1.5', data: '2026-12-16', titulo: 'Recuperação de atraso', itens: [
       { tipo: 'novo', secao: 'capacity', texto: 'Projeto que começaria antes do início do planejamento ganha a recuperação de atraso: o cronograma segue igual e o esforço dos dias atrasados é refeito por pessoas a mais até o fim de vigência (ex.: 50 dias de atraso em 30 dias = 2 pessoas a mais, uma por 30 dias e outra por 20).' },
       { tipo: 'novo', secao: 'cronograma', texto: 'A linha do tempo mostra a recuperação numa linha separada embaixo do projeto: dias de atraso em cinza e pessoas a mais em vermelho. Quadro "Recuperação de atraso" nos passos 3 e 5 e linha própria na tabela da capacity.' },

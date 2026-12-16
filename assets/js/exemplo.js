@@ -6,14 +6,14 @@
   'use strict';
   const it = (id, nome, dias) => ({ id, nome, dias });
   const EXEMPLO = {
-    versao: 2,
+    versao: 3,
     config: { calendario: 'feriados', menorQue1: 'inteiro', cargaDiaria: 7.75, mesInicio: '2027-01', meses: 12, fteAtualPadrao: 4 },
     modulos: [
-      { id: 'm1', nome: 'Levantamento', ativo: true, itens: [it('i1', 'Entendimento do negócio', 5), it('i2', 'Requisitos', 8)] },
-      { id: 'm2', nome: 'Desenho da solução', ativo: true, itens: [it('i3', 'Especificação funcional', 10), it('i4', 'Protótipos de tela', 5)] },
-      { id: 'm3', nome: 'Construção', ativo: true, itens: [it('i5', 'Configuração', 20), it('i6', 'Integrações', 12)] },
-      { id: 'm4', nome: 'Testes', ativo: true, itens: [it('i7', 'Testes integrados', 10), it('i8', 'Homologação com o negócio', 8)] },
-      { id: 'm5', nome: 'Implantação', ativo: true, itens: [it('i9', 'Treinamento', 3), it('i10', 'Virada e acompanhamento', 4)] },
+      { id: 'm1', nome: 'Levantamento', ativo: true, itens: [it('i1', 'Entendimento do negócio', 2), it('i2', 'Requisitos', 4)] },
+      { id: 'm2', nome: 'Desenho da solução', ativo: true, itens: [it('i3', 'Especificação funcional', 5), it('i4', 'Protótipos de tela', 2)] },
+      { id: 'm3', nome: 'Construção', ativo: true, itens: [it('i5', 'Configuração', 9), it('i6', 'Integrações', 6)] },
+      { id: 'm4', nome: 'Testes', ativo: true, itens: [it('i7', 'Testes integrados', 5), it('i8', 'Homologação com o negócio', 4)] },
+      { id: 'm5', nome: 'Implantação', ativo: true, itens: [it('i9', 'Treinamento', 1), it('i10', 'Virada e acompanhamento', 2)] },
     ],
     projetos: [
       { id: 'p1', nome: 'Portal do cliente', dias: 110, fim: '2027-06-30', cor: '#006729', modulos: {} },

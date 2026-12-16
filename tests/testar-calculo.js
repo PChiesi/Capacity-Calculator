@@ -14,7 +14,7 @@ function igual(rotulo, a, b) {
 }
 const fer = anos => anos.flatMap(y => Calc.feriadosSP(y).map(f => f.data));
 const estado = (extra = {}) => Object.assign({
-  config: { calendario: 'uteis', menorQue1: 'inteiro', cargaDiaria: 7.75, mesInicio: '2027-03', meses: 2, fteAtualPadrao: 0 },
+  config: { calendario: 'uteis', menorQue1: 'inteiro', minimoModulo: 'nao', cargaDiaria: 7.75, mesInicio: '2027-03', meses: 2, fteAtualPadrao: 0 },
   modulos: [
     { id: 'a', nome: 'A', ativo: true, itens: [{ id: 'i1', nome: '', dias: 1 }] },
     { id: 'b', nome: 'B', ativo: true, itens: [{ id: 'i2', nome: '', dias: 1 }] },
@@ -180,6 +180,33 @@ const f27 = Calc.feriadosSP(2027).map(f => f.data);
   igual('recuperar: série separada por projeto', cap.porProjeto.some(x => x.recuperacao), true);
   const e = Calc.equipeRecuperacao(60, 30);
   igual('recuperar: 60 em 30 dias = 2 pessoas cheias, sem resto', e.extras + '/' + e.cheias + '/' + e.diasResto, '2/2/0');
+}
+
+{
+  // Mínimo do módulo (pedido do Pedro): Produtos tem 20 dias no passo 1; a proporção do projeto dá 18 → vale 20.
+  // Se a proporção der 20 ou mais, vale a conta. O fim de vigência não muda: o projeto começa antes.
+  const st = estado({
+    modulos: [
+      { id: 'a', nome: 'Levantamento', ativo: true, itens: [{ id: 'i1', nome: '', dias: 30 }] },
+      { id: 'b', nome: 'Produtos', ativo: true, itens: [{ id: 'i2', nome: '', dias: 20 }] },
+    ],
+    projetos: [{ id: 'p', nome: 'P', dias: 45, fim: '2027-03-31', modulos: {} }],
+  });
+  st.config.minimoModulo = 'usar';
+  let cr = Calc.cronograma(st, st.projetos[0]);
+  igual('mínimo: Levantamento daria 27 e assume os 30 do módulo', cr.linhas[0].diasUteis, 30);
+  igual('mínimo: Produtos daria 18 pela proporção', cr.linhas[1].proporcao, 18);
+  igual('mínimo: Produtos assume os 20 do módulo', cr.linhas[1].diasUteis, 20);
+  igual('mínimo: marcado como mínimo', cr.linhas[1].usouMinimo, true);
+  igual('mínimo: o projeto é refeito pelos módulos (30 + 20 = 50 dias)', cr.diasCronograma, 50);
+  igual('mínimo: fim de vigência continua em 31/03', iso(cr.linhas[1].fim), '2027-03-31');
+  igual('mínimo: Produtos começa 20 dias úteis antes (04/03)', iso(cr.linhas[1].inicio), '2027-03-04');
+  igual('mínimo: esforço de Produtos = 20', Calc.alocacao(st).filter(l => l.tipo === 'Etapa')[1].esforco, 20);
+  st.projetos[0].dias = 60;
+  cr = Calc.cronograma(st, st.projetos[0]);
+  igual('mínimo: com 60 dias a proporção dá 24 e vale a conta', cr.linhas[1].diasUteis + '/' + cr.linhas[1].usouMinimo, '24/false');
+  st.projetos[0].dias = 45; st.config.minimoModulo = 'nao';
+  igual('mínimo desligado: só a proporção (18)', Calc.cronograma(st, st.projetos[0]).linhas[1].diasUteis, 18);
 }
 
 /* 5) Exemplo: a soma da capacity fecha com o esforço de todas as linhas */

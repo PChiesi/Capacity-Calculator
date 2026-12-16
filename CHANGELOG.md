@@ -4,6 +4,11 @@ Tudo o que mudou no Capacity Calculator, versão por versão (do mais recente pa
 O mesmo conteúdo aparece na ferramenta em **Manual › Histórico de alterações** (`#/manual/historico`).
 Gerado por `node tools/gerar-changelog.js` a partir de `assets/js/manual.js` — edite lá, não aqui.
 
+## v1.6 — 16/12/2026 · Mínimo de dias por módulo no cronograma
+
+- **Novo:** Cada módulo usa no mínimo os dias informados no passo 1. Se a proporção do projeto der menos (ex.: 18 num módulo de 20), vale o mínimo (20); se der 20 ou mais, vale a conta. O cronograma é refeito pelos módulos e encaixado até o fim de vigência, começando antes quando precisa. Os passos 2 e 3 apontam os projetos que não couberam e mostram o replanejado. _(Manual: Passo 3 · Cronograma)_
+- **Melhoria:** Nova opção "Mínimo do módulo" (Usar os dias do módulo, padrão, ou Só a proporção), coluna "Mínimo do módulo" no detalhe e indicador "Módulos no mínimo". _(Manual: Passo 3 · Cronograma)_
+
 ## v1.5 — 16/12/2026 · Recuperação de atraso
 
 - **Novo:** Projeto que começaria antes do início do planejamento ganha a recuperação de atraso: o cronograma segue igual e o esforço dos dias atrasados é refeito por pessoas a mais até o fim de vigência (ex.: 50 dias de atraso em 30 dias = 2 pessoas a mais, uma por 30 dias e outra por 20). _(Manual: Passo 5 · Capacity mensal)_

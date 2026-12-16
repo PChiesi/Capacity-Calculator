@@ -25,6 +25,7 @@
   const CONFIG_PADRAO = {
     calendario: 'uteis',          // 'feriados' | 'uteis' | 'corridos'  (Cronograma C3: Sim = feriados, Não = uteis)
     menorQue1: 'inteiro',         // 'inteiro' | 'divide'                 (Cronograma C4)
+    minimoModulo: 'usar',         // 'usar' (módulo nunca fica abaixo dos seus dias) | 'nao' (só a proporção)
     inicioPlanejamento: '',       // vazio = 1º dia do mês inicial da capacity
     antesDoInicio: 'recuperar',   // 'recuperar' (pessoas extras até o fim de vigência) | 'apertar' (módulos apertados) | 'ignorar' (já feito)
     disponibilidade: 1,           // parte do tempo da equipe que vai para projetos e demandas

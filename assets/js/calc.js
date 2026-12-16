@@ -5,7 +5,9 @@
    Tese ........ % de cada módulo = dias do módulo ÷ soma dos dias dos módulos
    Cronograma .. dias de cada módulo com arredondamento acumulado
                  (I = ARRED(dias × %acumulado antes), J = ARRED(dias × %acumulado até ele),
-                  dias úteis = J − I, ou no mínimo 1 em "Conta 1 dia inteiro"),
+                  dias úteis = J − I, ou no mínimo 1 em "Conta 1 dia inteiro");
+                 com "mínimo do módulo" (padrão), o módulo nunca fica com menos dias que os do passo 1;
+                 se a proporção der menos, vale o mínimo e o projeto começa antes,
                  módulos em sequência, terminando no fim de vigência (DIATRABALHO.INTL)
    Alocação .... esforço do módulo = dias exatos do módulo no projeto × (1 − reaproveitamento), em pessoa-dias;
                  pessoas = esforço ÷ dias úteis do período (1 = uma pessoa o dia todo);
@@ -102,6 +104,7 @@
     const cfg = state.config || {};
     const cal = calendar(cfg.calendario || 'uteis', state.feriados);
     const divide = cfg.menorQue1 === 'divide';
+    const usaMinimo = cfg.minimoModulo !== 'nao';
     const B = Number(p.dias) > 0 ? Number(p.dias) : null;
     const mods = modulosDoProjeto(state, p);
     const out = { projeto: p, dias: B, fimVigencia: toDay(p.fim), fimUtil: null, inicio: null, diasCronograma: null, linhas: [] };
@@ -113,8 +116,16 @@
       acum += x.pct;
       const J = round0(B * acum);
       const E = divide ? J - I : Math.max(1, J - I);
+      // mínimo do módulo: os dias informados no passo 1 (arredondados para cima)
+      const minimo = Math.ceil(x.dias - 1e-9);
+      if (usaMinimo && minimo > 0 && E < minimo) {
+        return {
+          modulo: x.modulo, pct: x.pct, diasExatos: Math.max(B * x.pct, x.dias), diasUteis: minimo, I, J, proporcao: J - I, minimo, usouMinimo: true,
+          observacao: `A proporção deu ${J - I} dia${J - I === 1 ? '' : 's'}: usado o mínimo do módulo (${minimo})`,
+        };
+      }
       return {
-        modulo: x.modulo, pct: x.pct, diasExatos: B * x.pct, diasUteis: E, I, J,
+        modulo: x.modulo, pct: x.pct, diasExatos: B * x.pct, diasUteis: E, I, J, proporcao: J - I, minimo, usouMinimo: false, menorQue1: J - I < 1,
         observacao: J - I >= 1 ? '' : divide ? 'Menos de 1 dia útil: divide o dia com o módulo vizinho' : 'Menos de 1 dia útil: contado como 1 dia inteiro',
       };
     });
