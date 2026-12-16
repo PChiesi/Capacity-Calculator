@@ -233,21 +233,23 @@
   ];
   function cardAcompanhamento(st) {
     const fs = st.acompanhamento || [];
-    const total = fs.filter(f => f.ativo !== false).reduce((s, f) => s + (Number(f.dias) || 0), 0);
-    const esf = fs.filter(f => f.ativo !== false).reduce((s, f) => s + (Number(f.dias) || 0) * (Number(f.dedicacao) || 0), 0);
+    const emDias = fs.filter(f => f.ativo !== false && f.modo !== 'data');
+    const total = emDias.reduce((s, f) => s + (Number(f.dias) || 0), 0);
+    const esf = emDias.reduce((s, f) => s + (Number(f.dias) || 0) * (Number(f.dedicacao) || 0), 0);
     const rows = fs.map((f, i) => `<tr class="${f.ativo !== false ? '' : 'off'}">
       <td class="ord"><span class="ord-n">${i + 1}</span><span class="ord-b"><button class="btn btn-ghost btn-icon btn-xs" data-act="ac-up" data-id="${f.id}" ${i === 0 ? 'disabled' : ''} data-tip="Subir (as fases seguem esta ordem)">${icon('arrowUp')}</button><button class="btn btn-ghost btn-icon btn-xs" data-act="ac-down" data-id="${f.id}" ${i === fs.length - 1 ? 'disabled' : ''} data-tip="Descer">${icon('arrowDown')}</button></span></td>
       <td><label class="switch" data-tip="${f.ativo !== false ? 'Considerada no cálculo' : 'Fora do cálculo'}"><input type="checkbox" data-act="ac-ativo" data-id="${f.id}" ${f.ativo !== false ? 'checked' : ''}><span></span></label></td>
       <td><div class="mod-name"><i class="sw sw-acomp" style="--c:${Charts.corFase(st, f.id)}"></i><input class="input input-strong" data-act="ac-nome" data-id="${f.id}" data-k="acn-${f.id}" value="${esc(f.nome)}" aria-label="Nome da fase"></div></td>
-      <td class="c"><input class="input input-sm num-in" type="text" inputmode="decimal" autocomplete="off" min="0" step="1" data-act="ac-dias" data-id="${f.id}" data-k="acd-${f.id}" value="${f.dias === '' ? '' : f.dias}" aria-label="Dias úteis da fase"></td>
+      <td class="c"><div class="dur"><div class="segmented seg-xs" role="group"><button class="${f.modo !== 'data' ? 'on' : ''}" data-act="ac-modo" data-id="${f.id}" data-v="dias" data-tip="A fase dura um número de dias úteis">Dias úteis</button><button class="${f.modo === 'data' ? 'on' : ''}" data-act="ac-modo" data-id="${f.id}" data-v="data" data-tip="A fase vai até uma data limite; o app calcula os dias úteis">Data limite</button></div>
+        ${f.modo === 'data' ? campoData(f.ate, `data-act="ac-ate" data-id="${f.id}" data-k="aca-${f.id}" aria-label="Data limite da fase"`, 'input-sm') : `<input class="input input-sm num-in" type="text" inputmode="decimal" autocomplete="off" min="0" step="1" data-act="ac-dias" data-id="${f.id}" data-k="acd-${f.id}" value="${f.dias === '' ? '' : f.dias}" aria-label="Dias úteis da fase">`}</div></td>
       <td class="c"><span class="pct-in"><input class="input input-sm num-in" type="text" inputmode="decimal" autocomplete="off" min="0" max="100" step="5" data-act="ac-ded" data-id="${f.id}" data-k="ace-${f.id}" value="${+((Number(f.dedicacao) || 0) * 100).toFixed(2)}" aria-label="Dedicação"><i>%</i></span></td>
-      <td class="c strong">${num((Number(f.dias) || 0) * (Number(f.dedicacao) || 0), 1)}</td>
+      <td class="c strong">${f.modo === 'data' ? '<span class="muted" data-tip="Depende de quando cada projeto termina">por projeto</span>' : num((Number(f.dias) || 0) * (Number(f.dedicacao) || 0), 1)}</td>
       <td class="c"><button class="btn btn-ghost btn-icon btn-sm" data-act="ac-del" data-id="${f.id}" data-tip="Excluir fase">${icon('trash')}</button></td></tr>`).join('');
     return `<div class="card mt-4"><div class="card-head"><h3>Acompanhamento depois da entrega <small class="muted">padrão</small></h3><span class="row gap-1">${fs.length ? '' : `<button class="btn btn-sm" data-act="ac-sugestao">${icon('puzzle')}Usar sugestão</button>`}<button class="btn btn-sm btn-primary" data-act="ac-add">${icon('plus')}Nova fase</button></span></div>
-      <p class="hint card-hint">O fim de vigência é a entrega das especificações. Depois dele, a pessoa ainda acompanha TI, QA, a publicação e o piloto, só que com parte do tempo. Cada fase vem depois da outra, a partir do dia útil seguinte ao fim de vigência. <b>Dedicação</b> = quanto da pessoa a fase ocupa (50% = meia pessoa). Aqui fica o <b>padrão</b>: cada projeto tem o seu tempo, ajustado no passo 2, no botão <i>Acompanhamento</i> (dias, dedicação e quais fases).</p>
-      <div class="table-wrap"><table class="table t-mod t-acomp"><thead><tr><th>Ordem</th><th>Considerar</th><th>Fase</th><th class="c">Dias úteis</th><th class="c">Dedicação</th><th class="c">Esforço (pessoa-dias)</th><th></th></tr></thead>
+      <p class="hint card-hint">O fim de vigência é a entrega das especificações. Depois dele, a pessoa ainda acompanha TI, QA, a publicação e o piloto, só que com parte do tempo. Cada fase vem depois da outra, a partir do dia útil seguinte ao fim de vigência. <b>Duração</b>: em dias úteis ou até uma <b>data limite</b> (o app conta os dias úteis até ela). <b>Dedicação</b> = quanto da pessoa a fase ocupa (50% = meia pessoa). Aqui fica o <b>padrão</b>: cada projeto tem o seu tempo, ajustado no passo 2, no botão <i>Acompanhamento</i> (dias, dedicação e quais fases).</p>
+      <div class="table-wrap"><table class="table t-mod t-acomp"><thead><tr><th>Ordem</th><th>Considerar</th><th>Fase</th><th class="c">Duração</th><th class="c">Dedicação</th><th class="c">Esforço (pessoa-dias)</th><th></th></tr></thead>
       <tbody>${rows || `<tr><td colspan="7" class="muted c">Nenhuma fase: o recurso sai do projeto no fim de vigência. Use a sugestão ou crie as suas.</td></tr>`}</tbody>
-      ${fs.length ? `<tfoot><tr><td colspan="3" class="r strong">Total por projeto</td><td class="c strong">${num(total, 0)}</td><td></td><td class="c strong">${num(esf, 1)}</td><td></td></tr></tfoot>` : ''}</table></div>
+      ${fs.length ? `<tfoot><tr><td colspan="3" class="r strong">Total por projeto${fs.some(f => f.ativo !== false && f.modo === 'data') ? ' (fases em dias úteis)' : ''}</td><td class="c strong">${num(total, 0)}</td><td></td><td class="c strong">${num(esf, 1)}</td><td></td></tr></tfoot>` : ''}</table></div>
       ${fs.length ? `<div class="add-fim"><button class="btn btn-sm btn-primary" data-act="ac-add">${icon('plus')}Nova fase</button></div>` : ''}</div>`;
   }
 
@@ -267,8 +269,9 @@
         <td><input class="input num-in" type="text" inputmode="decimal" autocomplete="off" min="0" step="1" data-act="proj-dias" data-id="${p.id}" data-k="pd-${p.id}" value="${p.dias === '' ? '' : p.dias}" aria-label="Dias úteis do projeto"></td>
         <td>${campoData(p.fim, `data-act="proj-fim" data-id="${p.id}" data-k="pf-${p.id}" aria-label="Fim de vigência"`, p.fim ? '' : 'falta')}</td>
         <td><button class="btn btn-sm" data-act="proj-mods" data-id="${p.id}" data-tip="Escolher os módulos deste projeto">${icon('puzzle')}${usados} de ${nMod}</button></td>
-        <td>${(() => { const fs = Calc.fasesDoProjeto(st, p); const dias = fs.reduce((a, x) => a + Math.ceil(x.dias - 1e-9), 0);
-          return `<button class="btn btn-sm ${fs.some(x => x.proprio) ? 'btn-tinted' : ''}" data-act="proj-acomp" data-id="${p.id}" data-tip="Dias e dedicação das fases de acompanhamento deste projeto">${icon('clock')}${fs.length ? `${fs.length} ${fs.length === 1 ? 'fase' : 'fases'} · ${dias} dias` : 'Nenhuma'}</button>`; })()}</td>
+        <td>${(() => { const fs = Calc.fasesDoProjeto(st, p); const ac = cr.inicio != null ? cr.acompanhamento : null;
+          const dias = ac ? ac.reduce((a, x) => a + x.diasUteis, 0) : null; const avisos = cr.avisosAcomp && cr.avisosAcomp.length;
+          return `<button class="btn btn-sm ${avisos ? 'btn-warn' : fs.some(x => x.proprio) ? 'btn-tinted' : ''}" data-act="proj-acomp" data-id="${p.id}" data-tip="${avisos ? 'Há fase com data limite antes do início dela' : 'Duração e dedicação das fases de acompanhamento deste projeto'}">${icon('clock')}${fs.length ? `${fs.length} ${fs.length === 1 ? 'fase' : 'fases'}${ac ? ` · ${dias} dias` : ''}${ac && cr.fimAcompanhamento != null ? ` · até ${fmtD(cr.fimAcompanhamento)}` : ''}` : 'Nenhuma'}</button>`; })()}</td>
         <td>${prev}</td>
         <td class="c"><span class="row gap-0"><button class="btn btn-ghost btn-icon btn-sm" data-act="proj-dup" data-id="${p.id}" data-tip="Duplicar">${icon('copy')}</button><button class="btn btn-ghost btn-icon btn-sm" data-act="proj-del" data-id="${p.id}" data-tip="Excluir projeto">${icon('trash')}</button></span></td></tr>`;
     }).join('');
@@ -316,38 +319,46 @@
     const fs = st.acompanhamento || [];
     const o = f => (p.acomp && p.acomp[f.id]) || {};
     const ligada = f => (o(f).ativo != null ? o(f).ativo !== false : f.ativo !== false);
-    const vv = v => (v === '' || v == null ? '' : v);
-    const body = fs.length ? `<p class="hint mb-2">Deixe em branco para usar o padrão do passo 1 (mostrado em cinza). As fases vêm uma depois da outra, a partir do dia útil seguinte ao fim de vigência${p.fim ? ` (${fmtIso(p.fim)})` : ''}.</p>
-      <div class="table-wrap"><table class="table table-sm t-acp"><thead><tr><th>Considerar</th><th>Fase</th><th class="c">Dias úteis</th><th class="c">Dedicação</th></tr></thead><tbody>
-      ${fs.map(f => `<tr data-fase="${f.id}"><td><label class="switch"><input type="checkbox" data-c ${ligada(f) ? 'checked' : ''}><span></span></label></td>
+    const padraoTxt = f => (f.modo === 'data' ? `Padrão: até ${f.ate ? fmtIso(f.ate) : '—'}` : `Padrão: ${f.dias === '' ? 0 : f.dias} dias úteis`);
+    const modoDe = f => (o(f).modo === 'dias' || o(f).modo === 'data' ? o(f).modo : (o(f).dias !== '' && o(f).dias != null ? 'dias' : ''));
+    const linha = f => { const m = modoDe(f), x = o(f);
+      return `<tr data-fase="${f.id}"><td><label class="switch"><input type="checkbox" data-c ${ligada(f) ? 'checked' : ''}><span></span></label></td>
         <td><i class="sw sw-acomp" style="--c:${Charts.corFase(st, f.id)}"></i>${esc(f.nome)}</td>
-        <td class="c"><input class="input input-sm num-in" type="text" inputmode="decimal" autocomplete="off" data-d value="${vv(o(f).dias)}" placeholder="${f.dias === '' ? '0' : f.dias}" aria-label="Dias úteis"></td>
-        <td class="c"><span class="pct-in"><input class="input input-sm num-in" type="text" inputmode="decimal" autocomplete="off" data-e value="${o(f).dedicacao === '' || o(f).dedicacao == null ? '' : +(o(f).dedicacao * 100).toFixed(2)}" placeholder="${+((Number(f.dedicacao) || 0) * 100).toFixed(2)}" aria-label="Dedicação"><i>%</i></span></td></tr>`).join('')}
-      </tbody></table></div>`
+        <td><div class="dur"><select class="input input-sm" data-m aria-label="Duração"><option value="" ${m === '' ? 'selected' : ''}>${esc(padraoTxt(f))}</option><option value="dias" ${m === 'dias' ? 'selected' : ''}>Dias úteis</option><option value="data" ${m === 'data' ? 'selected' : ''}>Data limite</option></select>
+          <span data-w="dias" ${m === 'dias' ? '' : 'hidden'}><input class="input input-sm num-in" type="text" inputmode="decimal" autocomplete="off" data-d value="${x.dias === '' || x.dias == null ? '' : x.dias}" placeholder="${f.dias === '' ? '0' : f.dias}" aria-label="Dias úteis"></span>
+          <span data-w="data" ${m === 'data' ? '' : 'hidden'}>${campoData(x.ate || '', 'data-a aria-label="Data limite"', 'input-sm')}</span></div></td>
+        <td class="c"><span class="pct-in"><input class="input input-sm num-in" type="text" inputmode="decimal" autocomplete="off" data-e value="${x.dedicacao === '' || x.dedicacao == null ? '' : +(x.dedicacao * 100).toFixed(2)}" placeholder="${+((Number(f.dedicacao) || 0) * 100).toFixed(2)}" aria-label="Dedicação"><i>%</i></span></td></tr>`; };
+    const body = fs.length ? `<p class="hint mb-2">Para cada fase, use o padrão do passo 1 ou escolha <b>dias úteis</b> ou uma <b>data limite</b> (o app conta os dias úteis até ela). Dedicação vazia usa o padrão (em cinza). As fases vêm uma depois da outra, a partir do dia útil seguinte ao fim de vigência${p.fim ? ` (${fmtIso(p.fim)})` : ''}.</p>
+      <div class="table-wrap"><table class="table table-sm t-acp"><thead><tr><th>Considerar</th><th>Fase</th><th>Duração</th><th class="c">Dedicação</th></tr></thead><tbody>${fs.map(linha).join('')}</tbody></table></div>`
       : `<div class="empty">${icon('clock')}<b>Nenhuma fase de acompanhamento</b><span>Crie as fases no <a href="#/modulos" data-close>passo 1</a>; depois ajuste o tempo de cada projeto aqui.</span></div>`;
     UI.modal({
-      title: `Acompanhamento de ${p.nome}`, size: 'modal-acp', subtitle: 'Depois da entrega das especificações: quanto tempo e quanto da pessoa cada fase leva neste projeto.',
+      title: `Acompanhamento de ${p.nome}`, size: 'modal-acp', subtitle: 'Depois da entrega das especificações: até quando e quanto da pessoa cada fase leva neste projeto.',
       body,
       foot: fs.length ? '<button class="btn btn-ghost" data-padrao>Voltar ao padrão</button><button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>Salvar</button>' : '<button class="btn" data-close>Fechar</button>',
       onMount(m) {
+        const mostra = tr => { const v = tr.querySelector('[data-m]').value; tr.querySelectorAll('[data-w]').forEach(w => { w.hidden = w.dataset.w !== v; }); };
+        m.el.querySelectorAll('tr[data-fase]').forEach(tr => { tr.querySelector('[data-m]').onchange = () => mostra(tr); });
         const pad = m.el.querySelector('[data-padrao]');
-        if (pad) pad.onclick = () => m.el.querySelectorAll('tr[data-fase]').forEach(tr => { const f = fs.find(x => x.id === tr.dataset.fase); tr.querySelector('[data-c]').checked = f.ativo !== false; tr.querySelector('[data-d]').value = ''; tr.querySelector('[data-e]').value = ''; });
+        if (pad) pad.onclick = () => m.el.querySelectorAll('tr[data-fase]').forEach(tr => { const f = fs.find(x => x.id === tr.dataset.fase); tr.querySelector('[data-c]').checked = f.ativo !== false; tr.querySelector('[data-m]').value = ''; tr.querySelector('[data-d]').value = ''; tr.querySelector('[data-a]').value = ''; tr.querySelector('[data-e]').value = ''; mostra(tr); });
         const ok = m.el.querySelector('[data-ok]');
         if (ok) ok.onclick = () => {
           const novo = {};
-          let erro = false;
+          let erro = '';
           m.el.querySelectorAll('tr[data-fase]').forEach(tr => {
             const f = fs.find(x => x.id === tr.dataset.fase);
-            const d = lerNum(tr.querySelector('[data-d]').value), e = lerNum(tr.querySelector('[data-e]').value);
-            if ((tr.querySelector('[data-d]').value.trim() && d === '') || (tr.querySelector('[data-e]').value.trim() && e === '')) erro = true;
-            const c = tr.querySelector('[data-c]').checked;
+            const modo = tr.querySelector('[data-m]').value;
+            const dTxt = tr.querySelector('[data-d]').value.trim(), aTxt = tr.querySelector('[data-a]').value.trim(), eTxt = tr.querySelector('[data-e]').value.trim();
+            const d = lerNum(dTxt), e = lerNum(eTxt), a = lerData(aTxt);
+            if (eTxt && e === '') erro = `Dedicação de "${f.nome}" não é um número.`;
             const x = {};
+            const c = tr.querySelector('[data-c]').checked;
             if (c !== (f.ativo !== false)) x.ativo = c;
-            if (d !== '') x.dias = Math.max(0, d);
+            if (modo === 'dias') { if (dTxt && d === '') erro = `Dias de "${f.nome}" não é um número.`; x.modo = 'dias'; if (d !== '') x.dias = Math.max(0, d); }
+            if (modo === 'data') { if (!a) erro = `Informe a data limite de "${f.nome}" (dd/mm/aaaa).`; else { x.modo = 'data'; x.ate = a; } }
             if (e !== '') x.dedicacao = Math.min(1, Math.max(0, e / 100));
             if (Object.keys(x).length) novo[f.id] = x;
           });
-          if (erro) { UI.toast('Use só números nos dias e na dedicação', 'error'); return; }
+          if (erro) { UI.toast(erro, 'error'); return; }
           Store.set(() => { p.acomp = novo; });
           m.close(); UI.toast('Acompanhamento do projeto salvo');
         };
@@ -723,6 +734,7 @@
     'ac-nome': (e, d) => Store.set(s => { fase(s, d.id).nome = e.target.value.trim() || 'Acompanhamento'; }),
     'ac-ativo': (e, d) => Store.set(s => { fase(s, d.id).ativo = e.target.checked; }),
     'ac-dias': (e, d) => numeroOk(e) && Store.set(s => { fase(s, d.id).dias = lerNum(e.target.value); }),
+    'ac-ate': (e, d) => { const v = dataDoCampo(e); if (v !== undefined) Store.set(s => { fase(s, d.id).ate = v; }); },
     'ac-ded': (e, d) => numeroOk(e) && Store.set(s => { fase(s, d.id).dedicacao = Math.min(1, lerPct(e.target.value) || 0); }),
     'item-nome': (e, d) => Store.set(() => { Store.modulo(d.mod).itens.find(i => i.id === d.item).nome = e.target.value; }),
     'item-dias': (e, d) => numeroOk(e) && Store.set(() => { Store.modulo(d.mod).itens.find(i => i.id === d.item).dias = lerNum(e.target.value); }),
@@ -755,6 +767,7 @@
     'ac-add': () => { Store.set(s => { s.acompanhamento.push({ id: Store.uid('a'), nome: 'Nova fase', dias: '', dedicacao: 0.5, ativo: true }); }); focarUltimo('[data-act="ac-nome"]'); },
     'ac-sugestao': () => Store.set(s => { SUGESTAO_ACOMP.forEach(([nome, dias, dedicacao]) => s.acompanhamento.push({ id: Store.uid('a'), nome, dias, dedicacao, ativo: true })); }),
     'ac-up': d => moverFase(d.id, -1),
+    'ac-modo': d => Store.set(s => { fase(s, d.id).modo = d.v; }),
     'ac-down': d => moverFase(d.id, 1),
     'ac-del': async d => { const f = fase(S(), d.id); if (await UI.confirm({ title: `Excluir a fase “${f.nome}”?`, message: 'Ela sai do acompanhamento de todos os projetos.', confirmText: 'Excluir', danger: true })) Store.set(s => { s.acompanhamento = s.acompanhamento.filter(x => x.id !== d.id); s.projetos.forEach(p => { if (p.acomp) delete p.acomp[d.id]; }); }); },
     'gantt-escala': d => { try { localStorage.setItem(KEY_ESCALA, d.v); } catch (e) { /* sem acesso */ } render(); const n = document.querySelector('[data-scroll="gantt"]'); if (n) n.scrollLeft = 0; },

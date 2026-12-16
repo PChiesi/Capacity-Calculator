@@ -239,6 +239,17 @@ const f27 = Calc.feriadosSP(2027).map(f => f.data);
   igual('acompanhamento por projeto: QA com 8 dias e 40%', cr2.acompanhamento[1].diasUteis + '/' + cr2.acompanhamento[1].dedicacao, '8/0.4');
   igual('acompanhamento por projeto: f3 usa a dedicação padrão (100%) com 2 dias', cr2.acompanhamento[2].diasUteis + '/' + cr2.acompanhamento[2].dedicacao, '2/1');
   igual('acompanhamento por projeto: fim em 02/04', iso(cr2.fimAcompanhamento), '2027-04-02');
+  // data limite no lugar de dias: QA vai até 26/03 (sexta), o app calcula os dias úteis
+  st.projetos[0].acomp = { f2: { modo: 'data', ate: '2027-03-28' } };
+  const cr3 = Calc.cronograma(st, st.projetos[0]);
+  igual('data limite: QA de 22/03 até o dia útil antes de 28/03 (26/03)', iso(cr3.acompanhamento[1].inicio) + ' ' + iso(cr3.acompanhamento[1].fim), '2027-03-22 2027-03-26');
+  igual('data limite: 5 dias úteis calculados', cr3.acompanhamento[1].diasUteis, 5);
+  igual('data limite: mantém a dedicação padrão (20%)', cr3.acompanhamento[1].dedicacao, 0.2);
+  st.projetos[0].acomp = { f2: { modo: 'data', ate: '2027-03-10' } };
+  const cr4 = Calc.cronograma(st, st.projetos[0]);
+  igual('data limite antes do início: fase fica de fora com aviso', cr4.acompanhamento.length + '/' + cr4.avisosAcomp.length, '1/1');
+  st.acompanhamento[0].modo = 'data'; st.acompanhamento[0].ate = '2027-03-17'; st.projetos[0].acomp = {};
+  igual('data limite no padrão: Apoio a TI de 15/03 a 17/03', Calc.cronograma(st, st.projetos[0]).acompanhamento[0].diasUteis, 3);
 }
 
 /* 5) Exemplo: a soma da capacity fecha com o esforço de todas as linhas */

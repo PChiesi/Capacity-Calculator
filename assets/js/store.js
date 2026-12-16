@@ -60,7 +60,7 @@
       fim: p.fim || '', cor: p.cor || CORES[i % CORES.length],
       modulos: p.modulos || {}, acomp: p.acomp || {},
     }));
-    s.acompanhamento = (s.acompanhamento || []).map(f => ({ id: f.id || uid('a'), nome: f.nome || 'Acompanhamento', dias: f.dias === '' || f.dias == null ? '' : Number(f.dias), dedicacao: f.dedicacao == null || f.dedicacao === '' ? 0.5 : Number(f.dedicacao), ativo: f.ativo !== false }));
+    s.acompanhamento = (s.acompanhamento || []).map(f => ({ id: f.id || uid('a'), nome: f.nome || 'Acompanhamento', dias: f.dias === '' || f.dias == null ? '' : Number(f.dias), dedicacao: f.dedicacao == null || f.dedicacao === '' ? 0.5 : Number(f.dedicacao), ativo: f.ativo !== false, modo: f.modo === 'data' ? 'data' : 'dias', ate: f.ate || '' }));
     s.demandas = (s.demandas || []).map(d => Object.assign({ id: d.id || uid('d'), nome: '', jornada: '', inicio: '', fim: '', horas: s.config.cargaDiaria, reap: 0 }, d));
     s.feriados = [...new Set((s.feriados || []).filter(Boolean))].sort();
     s.nomesFeriados = s.nomesFeriados || {};

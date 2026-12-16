@@ -111,9 +111,12 @@
     return (state.acompanhamento || []).map(f => {
       const o = sel[f.id] || {};
       const ativo = o.ativo != null ? o.ativo !== false : f.ativo !== false;
-      return { fase: f, ativo, dias: vale(o.dias) ? Number(o.dias) : Number(f.dias) || 0, dedicacao: dedicacao(vale(o.dedicacao) ? o : f),
-        proprio: vale(o.dias) || vale(o.dedicacao) };
-    }).filter(x => x.ativo && x.dias > 0);
+      // duração: dias úteis ou data limite (o projeto pode trocar o modo do padrão)
+      const modo = o.modo === 'data' || o.modo === 'dias' ? o.modo : f.modo === 'data' ? 'data' : 'dias';
+      const ate = modo === 'data' ? toDay(o.modo === 'data' ? o.ate : (o.ate || f.ate)) : null;
+      return { fase: f, ativo, modo, ate, dias: vale(o.dias) ? Number(o.dias) : Number(f.dias) || 0, dedicacao: dedicacao(vale(o.dedicacao) ? o : f),
+        proprio: vale(o.dias) || vale(o.dedicacao) || !!o.modo || !!o.ate };
+    }).filter(x => x.ativo && (x.modo === 'data' ? x.ate != null : x.dias > 0));
   }
 
   /* ----- Cronograma (aba Cronograma) ----- */
@@ -161,11 +164,22 @@
       // acompanhamento depois da entrega: uma fase depois da outra, a partir do dia útil seguinte ao fim de vigência
       let ultimo = D;
       out.acompanhamento = fasesDoProjeto(state, p).map(x => {
-        const f = x.fase, dias = Math.max(1, Math.ceil(x.dias - 1e-9));
-        const inicio = cal.workday(ultimo, 1), fim = cal.workday(inicio, dias - 1);
+        const f = x.fase, inicio = cal.workday(ultimo, 1);
+        if (x.modo === 'data') {
+          // data limite: a fase vai do dia útil seguinte à anterior até o dia útil igual ou anterior à data
+          const fim = cal.workday(x.ate + 1, -1);
+          const dias = fim >= inicio ? cal.networkdays(inicio, fim) : 0;
+          if (dias <= 0) return { fase: f, modo: 'data', ate: x.ate, diasUteis: 0, dedicacao: x.dedicacao, proprio: x.proprio, inicio: null, fim: null, aviso: 'A data limite vem antes do início da fase' };
+          ultimo = fim;
+          return { fase: f, modo: 'data', ate: x.ate, diasUteis: dias, dedicacao: x.dedicacao, proprio: x.proprio, inicio, fim };
+        }
+        const dias = Math.max(1, Math.ceil(x.dias - 1e-9));
+        const fim = cal.workday(inicio, dias - 1);
         ultimo = fim;
-        return { fase: f, diasUteis: dias, dedicacao: x.dedicacao, proprio: x.proprio, inicio, fim };
+        return { fase: f, modo: 'dias', diasUteis: dias, dedicacao: x.dedicacao, proprio: x.proprio, inicio, fim };
       });
+      out.avisosAcomp = out.acompanhamento.filter(a => a.aviso);
+      out.acompanhamento = out.acompanhamento.filter(a => !a.aviso);
       out.fimAcompanhamento = out.acompanhamento.length ? ultimo : null;
     }
     out.linhas = linhas;

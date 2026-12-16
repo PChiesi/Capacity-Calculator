@@ -4,6 +4,11 @@ Tudo o que mudou no Capacity Calculator, versão por versão (do mais recente pa
 O mesmo conteúdo aparece na ferramenta em **Manual › Histórico de alterações** (`#/manual/historico`).
 Gerado por `node tools/gerar-changelog.js` a partir de `assets/js/manual.js` — edite lá, não aqui.
 
+## v1.9 — 16/12/2026 · Acompanhamento por dias úteis ou data limite
+
+- **Novo:** Cada fase de acompanhamento pode durar um número de dias úteis ou ir até uma data limite; com a data, o app conta os dias úteis desde o fim da fase anterior. Vale no padrão do passo 1 e no botão Acompanhamento de cada projeto. _(Manual: Passo 1 · Módulos e esforço)_
+- **Melhoria:** O botão Acompanhamento mostra até quando vai o acompanhamento do projeto e fica amarelo quando uma data limite cai antes do início da fase (a fase sai da conta e os passos 2 e 3 avisam). _(Manual: Passo 2 · Projetos e fim de vigência)_
+
 ## v1.8 — 16/12/2026 · Acompanhamento com o tempo de cada projeto
 
 - **Melhoria:** As fases de acompanhamento são criadas uma vez, no passo 1, e cada projeto tem os seus dias e a sua dedicação: botão Acompanhamento no passo 2. Campo vazio usa o padrão do passo 1; dá para ligar ou desligar fases por projeto e voltar ao padrão. _(Manual: Passo 2 · Projetos e fim de vigência)_

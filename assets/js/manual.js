@@ -54,7 +54,7 @@
         <li><b>Considerar</b> desligado tira o módulo do cálculo (de todos os projetos) sem apagá-lo. O peso dos demais é recalculado.</li>
         <li>As setas mudam a <b>ordem</b>: no cronograma, os módulos entram nessa sequência.</li>
         <li><b>+ Item</b> acrescenta um item ao módulo; <b>Novo módulo</b> cria outro. A lixeira exclui.</li>
-        <li><b>Acompanhamento depois da entrega</b> (card no fim da tela): o fim de vigência é a entrega das especificações, mas a pessoa ainda acompanha o projeto por um tempo. Cadastre as fases (ex.: apoio a TI e dúvidas, testes de QA, publicação em produção, piloto) com <b>dias úteis</b> e <b>dedicação</b>, a parte de uma pessoa que a fase ocupa (30% = 0,3 pessoa). As fases vêm uma depois da outra, a partir do dia útil seguinte ao fim de vigência. <b>Esforço</b> = dias × dedicação. Os dias e a dedicação daqui são o <b>padrão</b>: cada projeto tem o seu tempo no passo 2, no botão <i>Acompanhamento</i>. <i>Usar sugestão</i> cria quatro fases prontas para ajustar.</li>
+        <li><b>Acompanhamento depois da entrega</b> (card no fim da tela): o fim de vigência é a entrega das especificações, mas a pessoa ainda acompanha o projeto por um tempo. Cadastre as fases (ex.: apoio a TI e dúvidas, testes de QA, publicação em produção, piloto) com a <b>duração</b>, em <b>dias úteis</b> ou até uma <b>data limite</b> (o app conta os dias úteis até ela), e a <b>dedicação</b>, a parte de uma pessoa que a fase ocupa (30% = 0,3 pessoa). As fases vêm uma depois da outra, a partir do dia útil seguinte ao fim de vigência. <b>Esforço</b> = dias × dedicação. Os dias e a dedicação daqui são o <b>padrão</b>: cada projeto tem o seu tempo no passo 2, no botão <i>Acompanhamento</i>. <i>Usar sugestão</i> cria quatro fases prontas para ajustar.</li>
       </ul>` },
     { id: 'projetos', grupo: 'passos', titulo: 'Passo 2 · Projetos e fim de vigência', html: `
       <ul>
@@ -63,7 +63,7 @@
         <li><b>Módulos</b> abre a lista de módulos daquele projeto: desmarque os que ele não usa. O peso dos restantes é recalculado só para ele.</li>
         <li>Projeto sem dias úteis ou sem fim de vigência fica fora do cronograma. Na alocação, ele usa as datas digitadas à mão (se houver).</li>
         <li>A cor do projeto é usada nos gráficos. Também dá para duplicar ou excluir.</li>
-        <li><b>Acompanhamento</b>: as fases depois da entrega são criadas no passo 1, mas cada projeto tem o seu tempo. No botão <i>Acompanhamento</i> de cada projeto, informe os <b>dias úteis</b> e a <b>dedicação</b> de cada fase. Campo vazio usa o padrão do passo 1 (em cinza). Também dá para desligar ou ligar fases só neste projeto, e <i>Voltar ao padrão</i> limpa os ajustes. O botão fica verde quando o projeto tem tempo próprio.</li>
+        <li><b>Acompanhamento</b>: as fases depois da entrega são criadas no passo 1, mas cada projeto tem o seu tempo. No botão <i>Acompanhamento</i> de cada projeto, escolha para cada fase o padrão, <b>dias úteis</b> ou uma <b>data limite</b>, e a <b>dedicação</b>. Dedicação vazia usa o padrão do passo 1 (em cinza). Se a data limite cair antes do início da fase, ela sai da conta e o app avisa. Também dá para desligar ou ligar fases só neste projeto, e <i>Voltar ao padrão</i> limpa os ajustes. O botão fica verde quando o projeto tem tempo próprio.</li>
       </ul>` },
     { id: 'cronograma', grupo: 'passos', titulo: 'Passo 3 · Cronograma', html: `
       <ul>
@@ -172,6 +172,10 @@
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
+    { versao: '1.9', data: '2026-12-16', titulo: 'Acompanhamento por dias úteis ou data limite', itens: [
+      { tipo: 'novo', secao: 'modulos', texto: 'Cada fase de acompanhamento pode durar um número de dias úteis ou ir até uma data limite; com a data, o app conta os dias úteis desde o fim da fase anterior. Vale no padrão do passo 1 e no botão Acompanhamento de cada projeto.' },
+      { tipo: 'melhoria', secao: 'projetos', texto: 'O botão Acompanhamento mostra até quando vai o acompanhamento do projeto e fica amarelo quando uma data limite cai antes do início da fase (a fase sai da conta e os passos 2 e 3 avisam).' },
+    ] },
     { versao: '1.8', data: '2026-12-16', titulo: 'Acompanhamento com o tempo de cada projeto', itens: [
       { tipo: 'melhoria', secao: 'projetos', texto: 'As fases de acompanhamento são criadas uma vez, no passo 1, e cada projeto tem os seus dias e a sua dedicação: botão Acompanhamento no passo 2. Campo vazio usa o padrão do passo 1; dá para ligar ou desligar fases por projeto e voltar ao padrão.' },
     ] },
