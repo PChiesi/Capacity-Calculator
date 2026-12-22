@@ -511,7 +511,7 @@
       ? `<div class="legend">${cap.porProjeto.map(p => `<span><i style="${corLeg(p)}"></i>${esc(p.nome)}</span>`).join('')}<span><i class="lg-line"></i>Equipe atual</span></div>`
       : '<div class="legend"><span><i style="background:color-mix(in srgb, var(--green) 16%, transparent);border:1px solid color-mix(in srgb, var(--green) 40%, transparent)"></i>Equipe atual (capacidade)</span><span><i style="background:var(--green)"></i>Necessário coberto pela equipe</span><span><i style="background:var(--red)"></i>FTE adicional</span><span><i class="lg-line dark"></i>FTE necessário</span></div>';
     return `${cabecalho('capacity', 'Capacity mensal', 'Em cada mês, soma as pessoas de todos os módulos e demandas ativos, pelos dias úteis em que cada um cai no mês, e compara com a equipe atual (FTE 4 = 4 pessoas). O que passa da equipe é o FTE adicional.',
-      `<button class="btn" data-act="print">${icon('print')}Imprimir</button><button class="btn" data-act="excel">${icon('download')}Excel</button>`)}
+      `<a class="btn btn-primary" href="#/apresentacao">${icon('play')}Apresentação</a><button class="btn" data-act="print">${icon('print')}Imprimir</button><button class="btn" data-act="excel">${icon('download')}Excel</button>`)}
       <div class="card card-pad opts">
         <div class="opt"><span class="opt-l">${icon('calendar')}Primeiro mês</span>${campoMes(cfg.mesInicio, `data-act="cfg-mes" data-k="cfg-mes" aria-label="Primeiro mês"`, 'input-sm')}</div>
         <div class="opt"><span class="opt-l">Período</span><div class="segmented" role="group"><button class="${cfg.periodo !== 'fixo' ? 'on' : ''}" data-act="cfg-periodo" data-v="auto" data-tip="Vai do primeiro mês até o último mês com trabalho (módulos, recuperação, acompanhamento e demandas)">Até o último projeto</button><button class="${cfg.periodo === 'fixo' ? 'on' : ''}" data-act="cfg-periodo" data-v="fixo" data-tip="Mostra uma quantidade fixa de meses">Quantidade fixa</button></div>${cfg.periodo === 'fixo' ? '' : `<small class="muted">${M.length} meses: ${Charts.mesCurto(M[0].mes)} a ${Charts.mesCurto(M[M.length - 1].mes)}</small>`}</div>
@@ -659,6 +659,35 @@
       </div>`;
   }
 
+  /* ======================= Apresentação para a liderança ======================= */
+  function vApresentacao() {
+    const st = S();
+    const vazio = !st.projetos.some(p => Calc.cronograma(st, p).inicio != null) && !st.demandas.length;
+    return `<div class="sx-view"><div class="ds-page-head sx-head"><div><div class="eyebrow">Resultado</div><h1>Apresentação para a liderança</h1><p>Três slides com os principais números e impactos do planejamento, para defender a contratação de pessoas. Tudo sai dos dados preenchidos nos passos 1 a 5 e se atualiza sozinho.</p></div><div class="row gap-1 row-wrap">${`<button class="btn btn-primary" data-act="sx-apresentar" ${vazio ? 'disabled' : ''}>${icon('play')}Apresentar</button><button class="btn" data-act="sx-pptx" ${vazio ? 'disabled' : ''}>${icon('download')}PowerPoint</button><button class="btn" data-act="print" ${vazio ? 'disabled' : ''}>${icon('print')}PDF / imprimir</button>`}</div></div>
+      ${vazio ? `<div class="card"><div class="empty">${icon('folder')}<b>Nada para apresentar ainda</b><span>Cadastre módulos e projetos com fim de vigência, ou abra o exemplo fictício.</span></div></div>`
+        : `${dica('<b>Apresentar</b> abre em tela cheia: use as setas do teclado (ou clique) para passar os slides e Esc para sair. O <b>PowerPoint</b> sai com formas editáveis. Mude os dados nos passos e os slides acompanham.')}<div class="sx-deck mt-3">${Apresentacao.html(st)}</div>`}</div>`;
+  }
+  function ajustarSlides() { document.querySelectorAll('.sx-wrap').forEach(w => w.style.setProperty('--k', w.clientWidth / Apresentacao.W)); }
+  function apresentar() {
+    const html = Apresentacao.html(S());
+    const ov = document.createElement('div');
+    ov.className = 'sx-present';
+    ov.innerHTML = `${html}<div class="sx-ctrl"><button type="button" data-p="-1" aria-label="Slide anterior">‹</button><span></span><button type="button" data-p="1" aria-label="Próximo slide">›</button><button type="button" data-x aria-label="Sair">×</button></div>`;
+    document.body.appendChild(ov);
+    const ws = [...ov.querySelectorAll('.sx-wrap')];
+    let i = 0;
+    const fit = () => { const k = Math.min(innerWidth / Apresentacao.W, innerHeight / Apresentacao.H); ws.forEach(w => { w.style.setProperty('--k', k); w.style.width = Apresentacao.W * k + 'px'; w.style.height = Apresentacao.H * k + 'px'; }); };
+    const show = () => { ws.forEach((w, k) => { w.hidden = k !== i; }); ov.querySelector('.sx-ctrl span').textContent = `${i + 1} / ${ws.length}`; };
+    const go = d => { i = Math.max(0, Math.min(ws.length - 1, i + d)); show(); };
+    const sair = () => { removeEventListener('keydown', key); removeEventListener('resize', fit); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); ov.remove(); };
+    const key = e => { if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); go(1); } else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); go(-1); } else if (e.key === 'Escape') sair(); };
+    ov.addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.x != null) return sair(); if (b) return go(+b.dataset.p); go(e.clientX < innerWidth / 3 ? -1 : 1); });
+    addEventListener('keydown', key); addEventListener('resize', fit);
+    document.addEventListener('fullscreenchange', function f() { if (!document.fullscreenElement && ov.isConnected) { document.removeEventListener('fullscreenchange', f); sair(); } });
+    fit(); show();
+    if (ov.requestFullscreen) ov.requestFullscreen().catch(() => {});
+  }
+
   /* ======================= Manual ======================= */
   function vManual(sub, q) {
     return Manual.render(sub, q);
@@ -672,6 +701,7 @@
     cronograma: { v: vCronograma, nav: 'cronograma', t: 'Passo 3 · Cronograma' },
     alocacao: { v: vAlocacao, nav: 'alocacao', t: 'Passo 4 · Alocação' },
     capacity: { v: vCapacity, nav: 'capacity', t: 'Passo 5 · Capacity mensal' },
+    apresentacao: { v: vApresentacao, nav: 'apresentacao', t: 'Apresentação' },
     feriados: { v: vFeriados, nav: 'feriados', t: 'Feriados' },
     configuracoes: { v: vConfig, nav: 'config', t: 'Configurações e dados' },
     manual: { v: vManual, nav: 'manual', t: 'Manual' },
@@ -704,6 +734,7 @@
     const rolagens = {};
     document.querySelectorAll('[data-scroll]').forEach(el => { rolagens[el.dataset.scroll] = el.scrollLeft; });
     $('#view').innerHTML = R.v(r.sub, r.q);
+    ajustarSlides();
     document.querySelectorAll('.ds-nav a').forEach(a => a.classList.toggle('active', a.dataset.nav === (r.base === 'manual' && r.sub === 'historico' ? 'historico' : R.nav)));
     $('#crumbs').innerHTML = `<a href="#/">Capacity Calculator</a>${icon('chevronRight')}<span class="current">${esc(r.base === 'manual' && r.sub === 'historico' ? 'Histórico de alterações' : R.t)}</span>`;
     document.title = `${r.base === 'manual' && r.sub === 'historico' ? 'Histórico de alterações' : R.t} · Capacity Calculator`;
@@ -815,6 +846,8 @@
     },
     'excel': () => Exportar.excel().then(() => UI.toast('Excel gerado')).catch(e => UI.toast('Não foi possível gerar o Excel: ' + e.message, 'error')),
     'print': () => window.print(),
+    'sx-apresentar': () => apresentar(),
+    'sx-pptx': async () => { try { await Apresentacao.download(S()); UI.toast('PowerPoint baixado'); } catch (e) { UI.toast('Não foi possível gerar o PowerPoint', 'error'); } },
     'importar-planilha': () => $('#file-xlsx').click(),
     'backup-exportar': backupExportar,
     'backup-importar': () => $('#file-json').click(),
@@ -929,6 +962,7 @@
     // menu no celular
     $('#menu-btn').onclick = () => document.querySelector('.ds-shell').classList.toggle('nav-open');
     $('#nav-scrim').onclick = () => document.querySelector('.ds-shell').classList.remove('nav-open');
+    window.addEventListener('resize', ajustarSlides);
     window.addEventListener('hashchange', () => { document.querySelector('.ds-shell').classList.remove('nav-open'); render(); });
     render();
   }

@@ -1,0 +1,283 @@
+/* =========================================================================
+   Capacity Calculator — Apresentação para a liderança (3 slides)
+   Os principais números e impactos do planejamento atual, para defender a
+   contratação de pessoas. Usa só o que está preenchido: nada é inventado.
+   Os slides são formas simples (retângulo e texto) numa área de 1280 × 720,
+   desenhadas na tela (HTML, que também imprime em PDF) e em PowerPoint (.pptx)
+   com formas nativas e editáveis.
+   ========================================================================= */
+(function () {
+  'use strict';
+  const C = {
+    g9: '062414', g7: '006729', g6: '1E7B45', lima: '65A518', g1: 'E6F1EA', g0: 'F3F8F5', r: 'E60018', r1: 'FBEAEC',
+    azul: '003960', aqua: '00A3A8', ink: '1F2A24', muted: '5E6B64', gray: 'A7B1AC', line: 'DCE5DF', w: 'FFFFFF', amber: '8F5E00', amber1: 'FBF1DC',
+  };
+  const W = 1280, H = 720, M = 56;
+  const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const mes = ym => `${MESES[+ym.slice(5, 7) - 1]}/${ym.slice(2, 4)}`;
+  const n1 = v => Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const n0 = v => Math.round(Number(v || 0)).toLocaleString('pt-BR');
+  const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+  const clip = (s, w, size) => { s = String(s || ''); const n = Math.max(4, Math.floor(w / (size * 0.53))); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
+  const paras = (text, o) => (typeof text === 'string' || typeof text === 'number' ? String(text).split('\n').map(l => [{ s: l }]) : Array.isArray(text[0]) ? text : [text])
+    .map(runs => runs.map(r => ({ s: String(r.s), b: r.b ?? o.bold ?? false, c: r.c || o.color || C.ink, size: r.size || o.size || 14 })));
+
+  /* ----- Números ----- */
+  function model(state) {
+    const linhas = Calc.alocacao(state);
+    const cap = Calc.capacity(state, linhas);
+    const cfg = state.config || {};
+    const cal = Calc.calendar(cfg.calendario || 'uteis', state.feriados);
+    const M_ = cap.meses;
+    const wd = ym => { const l = Calc.limitesMes(ym); return cal.networkdays(l.ini, l.fim); };
+    const pico = M_.reduce((a, m) => (!a || m.necessario > a.necessario ? m : a), null);
+    const acima = M_.filter(m => m.adicional > 0.005);
+    const descoberto = acima.reduce((s, m) => s + m.adicional * wd(m.mes), 0);
+    const esf = t => linhas.filter(l => l.tipo === t).reduce((s, l) => s + (l.esforco || 0), 0);
+    const total = linhas.reduce((s, l) => s + (l.esforco || 0), 0);
+    const recs = linhas.filter(l => l.tipo === 'Recuperacao');
+    const crs = state.projetos.map(p => Calc.cronograma(state, p));
+    const replan = crs.filter(c => c.linhas.some(l => l.usouMinimo));
+    // quem pesa no mês de pico
+    const noPico = pico ? cap.porProjeto.map(p => ({ nome: p.nome, v: p.valores[pico.mes] || 0, rec: p.recuperacao, cor: p.cor })).filter(x => x.v > 0.005).sort((a, b) => b.v - a.v) : [];
+    return {
+      cap, meses: M_, pico, acima, descoberto, contratar: cap.contratar, total,
+      etapas: esf('Etapa'), acomp: esf('Acompanhamento'), recup: esf('Recuperacao'), demandas: esf('Demanda'),
+      recs, replan, noPico, nProj: crs.filter(c => c.inicio != null).length, nTotal: state.projetos.length,
+      atual: pico ? pico.atual : Number(cfg.fteAtualPadrao) || 0, disp: cap.disponibilidade,
+      date: new Date().toLocaleDateString('pt-BR'),
+    };
+  }
+
+  function base(m, i, eyebrow, title) {
+    const S = [];
+    const R = (x, y, w, h, fill, o = {}) => S.push({ t: 'rect', x, y, w, h, fill, r: o.r || 0, line: o.line || null });
+    const T = (x, y, w, h, text, o = {}) => S.push({ t: 'text', x, y, w, h, paras: paras(text, o), align: o.align || 'l', valign: o.valign || 't' });
+    R(0, 0, W, 8, C.g7);
+    T(M, 30, 900, 18, eyebrow.toUpperCase(), { size: 12, bold: true, color: C.g6 });
+    T(M, 52, W - 2 * M, 72, title, { size: 28, bold: true, color: C.g9, valign: 'm' });
+    R(M, 132, 56, 4, C.r);
+    const per = m.meses.length ? `${mes(m.meses[0].mes)} a ${mes(m.meses[m.meses.length - 1].mes)}` : '';
+    T(M + 72, 126, W - 2 * M - 72, 18, `${plural(m.nProj, 'projeto', 'projetos')} no cronograma · período ${per} · equipe atual ${n1(m.atual)} FTE${m.disp < 1 ? ` · disponibilidade ${Math.round(m.disp * 100)}%` : ''}`, { size: 13, color: C.muted, valign: 'm' });
+    R(M, 676, W - 2 * M, 1, C.line);
+    T(M, 684, 900, 16, `Capacity Calculator · Necessidade de pessoas · ${m.date}`, { size: 10.5, color: C.muted });
+    T(W - M - 100, 684, 100, 16, `${i} / 3`, { size: 10.5, color: C.muted, align: 'r' });
+    return { S, R, T };
+  }
+  function card(R, T, x, y, w, h, label, valor, sub, cor) {
+    R(x, y, w, h, C.g0, { r: 10 }); R(x, y, 6, h, cor);
+    T(x + 24, y + 16, w - 40, 16, label.toUpperCase(), { size: 11, bold: true, color: C.muted });
+    T(x + 24, y + 36, w - 40, 52, valor, { size: 40, bold: true, color: cor === C.r ? C.r : C.g9, valign: 'b' });
+    T(x + 24, y + 94, w - 40, h - 102, sub, { size: 12, color: C.muted });
+  }
+
+  /* Slide 1: a necessidade em números */
+  function slide1(m) {
+    const precisa = m.contratar > 0;
+    const title = !m.pico || !m.pico.necessario ? 'Ainda não há trabalho planejado para calcular'
+      : precisa ? `Precisamos de ${plural(m.contratar, 'pessoa a mais', 'pessoas a mais')} para entregar os projetos no prazo`
+      : 'A equipe atual dá conta dos projetos planejados';
+    const { S, R, T } = base(m, 1, 'Capacity · a necessidade', title);
+    const cw = (W - 2 * M - 3 * 20) / 4;
+    const cards = [
+      ['Pessoas a mais no pico', precisa ? `+${m.contratar}` : '0', precisa ? `pessoas inteiras, arredondado para cima${m.pico ? ` · pico em ${mes(m.pico.mes)}` : ''}` : 'a equipe atual cobre todos os meses', precisa ? C.r : C.g6],
+      ['Pico de FTE necessário', m.pico ? n1(m.pico.necessario) : '—', m.pico ? `em ${mes(m.pico.mes)}, contra ${n1(m.pico.atual)} FTE da equipe atual` : '', C.g9],
+      ['Meses acima da equipe', `${m.acima.length}/${m.meses.length}`, m.acima.length ? `de ${mes(m.acima[0].mes)} a ${mes(m.acima[m.acima.length - 1].mes)}` : 'nenhum mês acima da equipe', m.acima.length ? C.r : C.g6],
+      ['Trabalho sem cobertura', n0(m.descoberto), 'pessoa-dias que a equipe atual não consegue fazer', m.descoberto > 0.5 ? C.r : C.g6],
+    ];
+    cards.forEach((c, k) => card(R, T, M + k * (cw + 20), 168, cw, 150, ...c));
+    // composição do esforço
+    const bx = M, bw = W - 2 * M, by = 344;
+    R(bx, by, bw, 312, C.w, { r: 10, line: C.line });
+    T(bx + 24, by + 18, bw - 48, 20, 'De onde vem o esforço do período', { size: 15, bold: true });
+    T(bx + 24, by + 42, bw - 48, 18, `${n0(m.total)} pessoa-dias no total, somando os projetos, o que vem depois da entrega e as demandas do dia a dia`, { size: 12, color: C.muted });
+    const segs = [['Módulos dos projetos', m.etapas, C.g7], ['Recuperação de atraso', m.recup, C.r], ['Acompanhamento depois da entrega', m.acomp, C.aqua], ['Demandas do dia a dia', m.demandas, C.azul]].filter(s => s[1] > 0.05);
+    let sx = bx + 24; const sw = bw - 48;
+    if (!m.total) R(sx, by + 76, sw, 44, C.g1, { r: 6 });
+    segs.forEach(([, v, c]) => { const w = sw * v / m.total; R(sx, by + 76, w, 44, c); if (w > 60) T(sx, by + 76, w, 44, Math.round(v / m.total * 100) + '%', { size: 15, bold: true, color: C.w, align: 'c', valign: 'm' }); sx += w; });
+    segs.forEach(([l, v, c], k) => {
+      const col = k % 2, row = Math.floor(k / 2), x = bx + 24 + col * (sw / 2), y = by + 140 + row * 34;
+      R(x, y + 4, 12, 12, c, { r: 3 }); T(x + 22, y, 340, 20, l, { size: 13 });
+      T(x + sw / 2 - 220, y, 190, 20, [{ s: n0(v), b: true }, { s: ' pessoa-dias', c: C.muted }], { size: 13, align: 'r' });
+    });
+    const frase = precisa
+      ? `Sem reforço, ${n0(m.descoberto)} pessoa-dias ficam sem quem faça em ${plural(m.acima.length, 'mês', 'meses')}. O risco é atrasar as entregas ou sobrecarregar a equipe atual.`
+      : 'Com a equipe atual, todos os meses ficam dentro da capacidade. Vale acompanhar mês a mês se entrarem projetos novos.';
+    R(bx + 24, by + 222, sw, 1, C.line);
+    T(bx + 24, by + 236, sw, 60, frase, { size: 14, color: precisa ? C.r : C.g6, bold: true });
+    return S;
+  }
+
+  /* Slide 2: mês a mês */
+  function slide2(m) {
+    const title = m.acima.length ? `A falta de gente se concentra de ${mes(m.acima[0].mes)} a ${mes(m.acima[m.acima.length - 1].mes)}, com pico em ${mes(m.pico.mes)}` : 'FTE necessário mês a mês, dentro da equipe atual';
+    const { S, R, T } = base(m, 2, 'Capacity · mês a mês', title);
+    const cx = M, cy = 168, cw = 800, ch = 488;
+    R(cx, cy, cw, ch, C.w, { r: 10, line: C.line });
+    T(cx + 24, cy + 16, cw - 48, 20, 'FTE necessário × equipe atual', { size: 15, bold: true });
+    const L = cx + 56, B = cy + ch - 46, PH = ch - 120, PW = cw - 56 - 24;
+    const vmax = Math.max(1, ...m.meses.map(x => Math.max(x.necessario, x.atual))) * 1.12;
+    const y = v => B - (v / vmax) * PH;
+    [0, 0.5, 1].forEach(f => { const v = vmax / 1.12 * f; R(L, y(v), PW, 1, C.line); T(cx + 8, y(v) - 8, 40, 16, n1(v), { size: 10, color: C.muted, align: 'r' }); });
+    const n = m.meses.length, bw = PW / Math.max(1, n), passo = n > 24 ? 3 : n > 12 ? 2 : 1;
+    m.meses.forEach((x, k) => {
+      const x0 = L + k * bw + bw * 0.15, w = bw * 0.7, cob = Math.min(x.necessario, x.atual);
+      if (cob > 0) R(x0, y(cob), w, B - y(cob), C.g7);
+      if (x.adicional > 0.005) R(x0, y(x.necessario), w, y(cob) - y(x.necessario), C.r);
+      R(L + k * bw, y(x.atual) - 1, bw, 2, C.g9);
+      if (k % passo === 0) T(L + k * bw - 6, B + 8, bw * passo + 12, 14, mes(x.mes), { size: 9.5, color: C.muted, align: n > 12 ? 'l' : 'c' });
+      if (n <= 18 && x.necessario > 0.05) T(L + k * bw, y(x.necessario) - 18, bw, 14, n1(x.necessario), { size: 9.5, bold: true, color: x.adicional > 0.005 ? C.r : C.g9, align: 'c' });
+    });
+    const ly = cy + ch - 22;
+    [[C.g7, 'Coberto pela equipe'], [C.r, 'Pessoas a mais'], [C.g9, 'Equipe atual (linha)']].forEach(([c, l], k) => { R(cx + 24 + k * 200, ly + 3, 12, 10, c, { r: 2 }); T(cx + 42 + k * 200, ly, 180, 16, l, { size: 11, color: C.muted }); });
+    // quem pesa no pico
+    const rx = cx + cw + 24, rw = W - M - rx;
+    R(rx, cy, rw, ch, C.w, { r: 10, line: C.line });
+    T(rx + 24, cy + 16, rw - 48, 20, m.pico ? `Quem pesa em ${mes(m.pico.mes)} (pico)` : 'Quem pesa no pico', { size: 15, bold: true });
+    T(rx + 24, cy + 40, rw - 48, 18, m.pico ? `${n1(m.pico.necessario)} FTE necessários no mês` : '', { size: 12, color: C.muted });
+    const top = m.noPico.slice(0, 8), outros = m.noPico.slice(8).reduce((s, x) => s + x.v, 0);
+    const lista = outros > 0.005 ? top.concat({ nome: `Outros (${m.noPico.length - 8})`, v: outros, cor: '#A7B1AC' }) : top;
+    const vm = Math.max(0.01, ...lista.map(x => x.v));
+    lista.forEach((x, k) => {
+      const yy = cy + 76 + k * 44, bwid = rw - 48 - 60;
+      T(rx + 24, yy, rw - 48, 16, clip(x.nome, rw - 108, 12.5), { size: 12.5, color: x.rec ? C.r : C.ink });
+      R(rx + 24, yy + 20, bwid, 10, C.g1, { r: 5 });
+      R(rx + 24, yy + 20, Math.max(6, bwid * x.v / vm), 10, x.rec ? C.r : String(x.cor || '#006729').replace('#', ''), { r: 5 });
+      T(rx + rw - 24 - 56, yy + 14, 56, 20, n1(x.v), { size: 13, bold: true, align: 'r' });
+    });
+    return S;
+  }
+
+  /* Slide 3: impactos e proposta */
+  function slide3(m) {
+    const precisa = m.contratar > 0;
+    const title = precisa ? `Proposta: reforçar a equipe com ${plural(m.contratar, 'pessoa', 'pessoas')} de ${mes(m.acima[0].mes)} a ${mes(m.acima[m.acima.length - 1].mes)}` : 'Impactos do planejamento e próximos passos';
+    const { S, R, T } = base(m, 3, 'Capacity · impactos e proposta', title);
+    const itens = [];
+    if (m.recs.length) { const t = m.recs.reduce((s, r) => s + r.extras, 0); itens.push([C.r, 'Atraso a recuperar', `${plural(m.recs.length, 'projeto começa', 'projetos começam')} atrasado. Recuperar até o fim de vigência pede ${plural(t, 'pessoa a mais', 'pessoas a mais')} (${n0(m.recup)} pessoa-dias).`]); }
+    if (m.replan.length) itens.push([C.amber, 'Prazos que não cabem', `${plural(m.replan.length, 'projeto não coube', 'projetos não couberam')} nos dias informados: com o mínimo de cada módulo, ${m.replan.length === 1 ? 'ele precisa' : 'eles precisam'} começar antes (${m.replan.slice(0, 3).map(c => `${c.projeto.nome} ${c.dias}→${c.diasCronograma} dias`).join('; ')}).`]);
+    if (m.acomp > 0.05) itens.push([C.aqua, 'Trabalho depois da entrega', `O acompanhamento de TI, QA, publicação e piloto soma ${n0(m.acomp)} pessoa-dias (${Math.round(m.acomp / m.total * 100)}% do esforço), que costuma ficar fora da conta.`]);
+    if (m.demandas > 0.05) itens.push([C.azul, 'Demandas do dia a dia', `Sustentação e outras demandas tomam ${n0(m.demandas)} pessoa-dias no período, em paralelo aos projetos.`]);
+    if (m.descoberto > 0.5) itens.push([C.r, 'Se nada mudar', `${n0(m.descoberto)} pessoa-dias ficam sem cobertura em ${plural(m.acima.length, 'mês', 'meses')}: risco de atrasar entregas ou sobrecarregar a equipe.`]);
+    if (!itens.length) itens.push([C.g6, 'Sem pontos de atenção', 'Nenhum atraso a recuperar, prazo que não cabe ou mês acima da equipe.']);
+    const lx = M, lw = 700;
+    R(lx, 168, lw, 488, C.w, { r: 10, line: C.line });
+    T(lx + 24, 186, lw - 48, 20, 'Principais impactos', { size: 15, bold: true });
+    itens.slice(0, 5).forEach(([c, t, d], k) => {
+      const yy = 222 + k * 86;
+      R(lx + 24, yy, 6, 70, c);
+      T(lx + 44, yy, lw - 92, 20, t, { size: 14, bold: true, color: c === C.amber ? C.amber : c });
+      T(lx + 44, yy + 22, lw - 92, 48, d, { size: 12.5, color: C.ink });
+    });
+    const rx = lx + lw + 24, rw = W - M - rx;
+    R(rx, 168, rw, 250, precisa ? C.g9 : C.g0, { r: 10 });
+    T(rx + 24, 186, rw - 48, 16, precisa ? 'O QUE PEDIMOS' : 'SITUAÇÃO', { size: 11, bold: true, color: precisa ? 'CFE6D7' : C.muted });
+    T(rx + 24, 210, rw - 48, 60, precisa ? `+${m.contratar}` : 'OK', { size: 48, bold: true, color: precisa ? C.w : C.g6, valign: 'm' });
+    T(rx + 24, 276, rw - 48, 130, precisa
+      ? `${plural(m.contratar, 'pessoa', 'pessoas')} de ${mes(m.acima[0].mes)} a ${mes(m.acima[m.acima.length - 1].mes)}, para cobrir o pico de ${n1(m.pico.necessario)} FTE contra ${n1(m.pico.atual)} da equipe atual.`
+      : `A equipe de ${n1(m.atual)} FTE cobre o pico de ${m.pico ? n1(m.pico.necessario) : '0'} FTE.`, { size: 14, color: precisa ? C.w : C.ink });
+    R(rx, 434, rw, 222, C.g0, { r: 10 });
+    T(rx + 24, 452, rw - 48, 16, 'PRÓXIMOS PASSOS', { size: 11, bold: true, color: C.muted });
+    const passos = precisa
+      ? ['Validar as premissas: dias por módulo, fins de vigência e dedicação do acompanhamento.', `Aprovar o reforço de ${plural(m.contratar, 'pessoa', 'pessoas')} para o período.`, 'Revisar a capacity todo mês e ajustar conforme os projetos mudarem.']
+      : ['Manter as premissas atualizadas a cada projeto novo.', 'Revisar a capacity todo mês.', 'Usar a folga para antecipar ou absorver novas demandas.'];
+    passos.forEach((p, k) => { T(rx + 24, 478 + k * 56, 24, 20, `${k + 1}`, { size: 14, bold: true, color: C.g7 }); T(rx + 48, 478 + k * 56, rw - 72, 52, p, { size: 12.5 }); });
+    return S;
+  }
+
+  const slides = st => { const m = model(st); return [slide1(m), slide2(m), slide3(m)]; };
+
+  /* ----- HTML ----- */
+  const escH = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  function shapeHTML(s) {
+    const box = `left:${s.x}px;top:${s.y}px;width:${s.w}px;height:${s.h}px`;
+    if (s.t === 'rect') return `<div class="sx-r" style="${box};background:#${s.fill};${s.r ? `border-radius:${s.r}px;` : ''}${s.line ? `box-shadow:inset 0 0 0 1px #${s.line};` : ''}"></div>`;
+    const jc = { t: 'flex-start', m: 'center', b: 'flex-end' }[s.valign], ta = { l: 'left', c: 'center', r: 'right' }[s.align];
+    return `<div class="sx-t" style="${box};justify-content:${jc};text-align:${ta}">${s.paras.map(p => `<p>${p.map(r => `<span style="font-size:${r.size}px;color:#${r.c};font-weight:${r.b ? 700 : 400}">${escH(r.s) || '&nbsp;'}</span>`).join('')}</p>`).join('')}</div>`;
+  }
+  const htmlOf = list => list.map((S, i) => `<div class="sx-wrap"><div class="sx-slide" aria-label="Slide ${i + 1} de ${list.length}">${S.map(shapeHTML).join('')}</div></div>`).join('');
+
+  /* ----- PowerPoint (.pptx) ----- */
+  const EMU = 9525; // 1 px (em 1280 × 720) = 9525 EMU → 13,333 × 7,5 pol (16:9)
+  const e = v => Math.round(v * EMU);
+  const escX = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const NS = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
+  const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  const GRP = '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>';
+
+  function shapeXML(s, id) {
+    const xfrm = `<a:xfrm><a:off x="${e(s.x)}" y="${e(s.y)}"/><a:ext cx="${Math.max(1, e(s.w))}" cy="${Math.max(1, e(s.h))}"/></a:xfrm>`;
+    if (s.t === 'rect') {
+      const geom = s.r ? `<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val ${Math.min(50000, Math.round(s.r / Math.min(s.w, s.h) * 100000))}"/></a:avLst></a:prstGeom>` : '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>';
+      const ln = s.line ? `<a:ln w="9525"><a:solidFill><a:srgbClr val="${s.line}"/></a:solidFill></a:ln>` : '<a:ln><a:noFill/></a:ln>';
+      return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Forma ${id}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${xfrm}${geom}<a:solidFill><a:srgbClr val="${s.fill}"/></a:solidFill>${ln}</p:spPr></p:sp>`;
+    }
+    const anchor = { t: 't', m: 'ctr', b: 'b' }[s.valign], algn = { l: 'l', c: 'ctr', r: 'r' }[s.align];
+    const ps = s.paras.map(p => `<a:p><a:pPr algn="${algn}"><a:lnSpc><a:spcPct val="100000"/></a:lnSpc></a:pPr>${p.map(r =>
+      `<a:r><a:rPr lang="pt-BR" sz="${Math.round(r.size * 75)}" b="${r.b ? 1 : 0}" dirty="0"><a:solidFill><a:srgbClr val="${r.c}"/></a:solidFill><a:latin typeface="Arial"/><a:cs typeface="Arial"/></a:rPr><a:t>${escX(r.s)}</a:t></a:r>`).join('')}</a:p>`).join('');
+    return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Texto ${id}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${xfrm}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>`
+      + `<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="${anchor}"><a:noAutofit/></a:bodyPr><a:lstStyle/>${ps}</p:txBody></p:sp>`;
+  }
+
+  const THEME = `${HEAD}<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Capacity Calculator"><a:themeElements>`
+    + `<a:clrScheme name="Capacity Calculator"><a:dk1><a:srgbClr val="${C.ink}"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="${C.g9}"/></a:dk2><a:lt2><a:srgbClr val="${C.g0}"/></a:lt2>`
+    + `<a:accent1><a:srgbClr val="${C.g9}"/></a:accent1><a:accent2><a:srgbClr val="${C.g6}"/></a:accent2><a:accent3><a:srgbClr val="${C.r}"/></a:accent3><a:accent4><a:srgbClr val="${C.gray}"/></a:accent4><a:accent5><a:srgbClr val="${C.g7}"/></a:accent5><a:accent6><a:srgbClr val="${C.redLight}"/></a:accent6>`
+    + `<a:hlink><a:srgbClr val="${C.g6}"/></a:hlink><a:folHlink><a:srgbClr val="${C.g9}"/></a:folHlink></a:clrScheme>`
+    + '<a:fontScheme name="Arial"><a:majorFont><a:latin typeface="Arial"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Arial"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme>'
+    + '<a:fmtScheme name="Office"><a:fillStyleLst>' + '<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>'.repeat(3) + '</a:fillStyleLst>'
+    + '<a:lnStyleLst>' + '<a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln>'.repeat(3) + '</a:lnStyleLst>'
+    + '<a:effectStyleLst>' + '<a:effectStyle><a:effectLst/></a:effectStyle>'.repeat(3) + '</a:effectStyleLst>'
+    + '<a:bgFillStyleLst>' + '<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>'.repeat(3) + '</a:bgFillStyleLst></a:fmtScheme>'
+    + '</a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>';
+
+  /** S: lista de slides (cada um, uma lista de formas). Também usado pela apresentação de contratação. */
+  function pptxFiles(S, titulo) {
+    const n = S.length;
+    const rel = (id, type, target) => `<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${type}" Target="${target}"/>`;
+    const rels = list => `${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${list.join('')}</Relationships>`;
+    const CT = 'application/vnd.openxmlformats-officedocument.presentationml.';
+    const files = [];
+    const add = (name, data) => files.push({ name, data });
+    add('[Content_Types].xml', `${HEAD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>`
+      + `<Override PartName="/ppt/presentation.xml" ContentType="${CT}presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="${CT}slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="${CT}slideLayout+xml"/>`
+      + S.map((_, i) => `<Override PartName="/ppt/slides/slide${i + 1}.xml" ContentType="${CT}slide+xml"/>`).join('')
+      + `<Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/><Override PartName="/ppt/presProps.xml" ContentType="${CT}presProps+xml"/><Override PartName="/ppt/viewProps.xml" ContentType="${CT}viewProps+xml"/><Override PartName="/ppt/tableStyles.xml" ContentType="${CT}tableStyles+xml"/>`
+      + '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>');
+    add('_rels/.rels', rels([rel('rId1', 'officeDocument', 'ppt/presentation.xml'), '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>', rel('rId3', 'extended-properties', 'docProps/app.xml')]));
+    const iso = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+    add('docProps/core.xml', `${HEAD}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">`
+      + `<dc:title>${escX(titulo)}</dc:title><dc:creator>${escX('Capacity Calculator')}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${iso}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${iso}</dcterms:modified></cp:coreProperties>`);
+    add('docProps/app.xml', `${HEAD}<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Capacity Calculator</Application><Slides>${n}</Slides></Properties>`);
+    add('ppt/presentation.xml', `${HEAD}<p:presentation ${NS} saveSubsetFonts="1"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>`
+      + S.map((_, i) => `<p:sldId id="${256 + i}" r:id="rId${10 + i}"/>`).join('') + '</p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>');
+    add('ppt/_rels/presentation.xml.rels', rels([rel('rId1', 'slideMaster', 'slideMasters/slideMaster1.xml'), rel('rId2', 'theme', 'theme/theme1.xml'), rel('rId3', 'presProps', 'presProps.xml'), rel('rId4', 'viewProps', 'viewProps.xml'), rel('rId5', 'tableStyles', 'tableStyles.xml')]
+      .concat(S.map((_, i) => rel(`rId${10 + i}`, 'slide', `slides/slide${i + 1}.xml`)))));
+    add('ppt/presProps.xml', `${HEAD}<p:presentationPr ${NS}/>`);
+    add('ppt/viewProps.xml', `${HEAD}<p:viewPr ${NS}><p:normalViewPr><p:restoredLeft sz="15620"/><p:restoredTop sz="94660"/></p:normalViewPr><p:gridSpacing cx="76200" cy="76200"/></p:viewPr>`);
+    add('ppt/tableStyles.xml', `${HEAD}<a:tblStyleLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" def="{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}"/>`);
+    add('ppt/theme/theme1.xml', THEME);
+    const lvl = sz => `<a:lvl1pPr><a:defRPr sz="${sz}"><a:latin typeface="+mn-lt"/></a:defRPr></a:lvl1pPr>`;
+    add('ppt/slideMasters/slideMaster1.xml', `${HEAD}<p:sldMaster ${NS}><p:cSld><p:bg><p:bgRef idx="1001"><a:schemeClr val="bg1"/></p:bgRef></p:bg><p:spTree>${GRP}</p:spTree></p:cSld>`
+      + '<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>'
+      + `<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst><p:txStyles><p:titleStyle>${lvl(3200)}</p:titleStyle><p:bodyStyle>${lvl(1800)}</p:bodyStyle><p:otherStyle>${lvl(1800)}</p:otherStyle></p:txStyles></p:sldMaster>`);
+    add('ppt/slideMasters/_rels/slideMaster1.xml.rels', rels([rel('rId1', 'slideLayout', '../slideLayouts/slideLayout1.xml'), rel('rId2', 'theme', '../theme/theme1.xml')]));
+    add('ppt/slideLayouts/slideLayout1.xml', `${HEAD}<p:sldLayout ${NS} type="blank" preserve="1"><p:cSld name="Em branco"><p:spTree>${GRP}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`);
+    add('ppt/slideLayouts/_rels/slideLayout1.xml.rels', rels([rel('rId1', 'slideMaster', '../slideMasters/slideMaster1.xml')]));
+    S.forEach((shapes, i) => {
+      add(`ppt/slides/slide${i + 1}.xml`, `${HEAD}<p:sld ${NS}><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree>${GRP}`
+        + shapes.map((s, k) => shapeXML(s, k + 2)).join('') + '</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>');
+      add(`ppt/slides/_rels/slide${i + 1}.xml.rels`, rels([rel('rId1', 'slideLayout', '../slideLayouts/slideLayout1.xml')]));
+    });
+    return files;
+  }
+
+  const MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+
+  const pptxOf = (S, titulo) => XLSXW.zip(pptxFiles(S, titulo));
+  const html = st => htmlOf(slides(st));
+  async function download(st) {
+    const data = await pptxOf(slides(st), 'Capacity: necessidade de pessoas');
+    UI.download(`capacity-apresentacao-${new Date().toISOString().slice(0, 10)}.pptx`, data, MIME);
+  }
+  window.Apresentacao = { model, slides, html, download, pptxFiles, W, H };
+})();

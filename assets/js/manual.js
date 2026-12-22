@@ -94,6 +94,14 @@
         <li>Gráfico <b>Equipe atual × adicional</b> (verde-claro = equipe atual, verde = o necessário que a equipe cobre, vermelho = o que falta, linha = FTE necessário) ou <b>Por projeto</b> (quanto cada projeto e demanda pesa em cada mês, com a equipe atual marcada).</li>
         <li>A tabela mês a mês traz FTE necessário, atual e adicional (e, no modo Por projeto, uma linha por projeto).</li>
       </ul>` },
+    { id: 'apresentacao', grupo: 'passos', titulo: 'Apresentação para a liderança', html: `
+      <ul>
+        <li>Menu <b>Apresentação</b> (ou o botão no passo 5): três slides montados com os dados preenchidos, para mostrar à liderança quantas pessoas a mais o planejamento pede e por quê.</li>
+        <li><b>Slide 1, a necessidade:</b> pessoas a mais no pico, pico de FTE, meses acima da equipe e o trabalho sem cobertura (pessoa-dias que passam da equipe atual), além de onde vem o esforço: módulos, recuperação de atraso, acompanhamento depois da entrega e demandas.</li>
+        <li><b>Slide 2, mês a mês:</b> o FTE necessário contra a equipe atual e quem pesa no mês de pico.</li>
+        <li><b>Slide 3, impactos e proposta:</b> atrasos a recuperar, prazos que não cabem, trabalho depois da entrega, o que acontece se nada mudar, o pedido de reforço e os próximos passos.</li>
+        <li><b>Apresentar</b> abre em tela cheia (setas ou clique para passar, Esc para sair). <b>PowerPoint</b> baixa um .pptx com formas editáveis. <b>PDF / imprimir</b> sai um slide por página. Nada é inventado: o que não foi preenchido não aparece.</li>
+      </ul>` },
     { id: 'feriados', grupo: 'passos', titulo: 'Feriados', html: `
       <ul>
         <li>A lista começa com os feriados nacionais e de São Paulo deste ano e dos dois próximos. Adicione uma data com nome, tire uma data ou <b>Tirar todos</b>.</li>
@@ -172,6 +180,9 @@
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
+    { versao: '1.11', data: '2026-12-22', titulo: 'Apresentação para a liderança', itens: [
+      { tipo: 'novo', secao: 'apresentacao', texto: 'Nova tela Apresentação (no menu e no passo 5): três slides com os principais números e impactos, para defender a contratação de pessoas. Dá para apresentar em tela cheia, baixar em PowerPoint editável ou salvar em PDF.' },
+    ] },
     { versao: '1.10', data: '2026-12-22', titulo: 'Capacity até o último projeto', itens: [
       { tipo: 'correcao', secao: 'capacity', texto: 'A capacity mensal parava na quantidade de meses escolhida (ex.: dez/2028) mesmo com projeto indo até 2029. Agora o período padrão é "Até o último projeto": vai do primeiro mês até o último mês com trabalho, contando recuperação, acompanhamento e demandas. "Quantidade fixa" continua como opção.' },
     ] },
