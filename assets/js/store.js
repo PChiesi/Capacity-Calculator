@@ -32,7 +32,8 @@
     disponibilidade: 1,           // parte do tempo da equipe que vai para projetos e demandas
     cargaDiaria: 7.75,            // horas de um dia de trabalho (7:45): converte as horas das demandas em pessoas
     mesInicio: '',
-    meses: 25,
+    meses: 25,                    // usado só com periodo 'fixo'
+    periodo: 'auto',              // 'auto' (até o último mês com trabalho) | 'fixo' (quantidade de meses)
     fteAtualPadrao: 4,
   };
 

@@ -87,7 +87,7 @@
       </ul>` },
     { id: 'capacity', grupo: 'passos', titulo: 'Passo 5 · Capacity mensal', html: `
       <ul>
-        <li>Escolha o <b>primeiro mês</b>, a <b>quantidade de meses</b> e o <b>FTE atual</b> (a equipe de hoje). Para um mês diferente, mude direto na linha <b>FTE atual</b> da tabela (fica destacado); <b>Limpar ajustes por mês</b> desfaz.</li>
+        <li>Escolha o <b>primeiro mês</b>, o <b>período</b> (<i>Até o último projeto</i>, padrão, vai até o último mês com trabalho; ou <i>Quantidade fixa</i> de meses) e o <b>FTE atual</b> (a equipe de hoje). Para um mês diferente, mude direto na linha <b>FTE atual</b> da tabela (fica destacado); <b>Limpar ajustes por mês</b> desfaz.</li>
         <li><b>Disponibilidade da equipe</b> (%), <b>início do planejamento</b> (vazio = 1º dia do primeiro mês) e o que fazer com <b>projeto que começaria antes</b> dele: <b>recuperar com pessoas a mais</b> (padrão), apertar os módulos ou considerar já feito.</li>
         <li><b>Recuperação de atraso</b> (padrão): o cronograma e o fim de vigência não mudam. Os dias do cronograma que caíam antes do início do planejamento são o <b>atraso</b>; o esforço deles é refeito em paralelo, do início do planejamento até o fim de vigência. <b>Pessoas a mais = esforço atrasado ÷ dias que sobram</b>, arredondado para cima. Exemplo: 50 dias de atraso e 30 dias até o fim de vigência = 50 ÷ 30 = 1,67, ou seja, <b>2 pessoas a mais</b> (uma pelos 30 dias e outra por 20 dias), além da pessoa que segue o cronograma. A linha do tempo mostra, embaixo do projeto, os dias de atraso (cinza) e a recuperação (vermelho); o quadro <b>Recuperação de atraso</b> aparece nos passos 3 e 5, e a capacity soma a recuperação no FTE necessário, com uma linha separada na tabela.</li>
         <li>Indicadores: pessoas a mais no pico, pico de FTE necessário, maior FTE adicional, meses acima da equipe e média.</li>
@@ -172,6 +172,9 @@
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
+    { versao: '1.10', data: '2026-12-22', titulo: 'Capacity até o último projeto', itens: [
+      { tipo: 'correcao', secao: 'capacity', texto: 'A capacity mensal parava na quantidade de meses escolhida (ex.: dez/2028) mesmo com projeto indo até 2029. Agora o período padrão é "Até o último projeto": vai do primeiro mês até o último mês com trabalho, contando recuperação, acompanhamento e demandas. "Quantidade fixa" continua como opção.' },
+    ] },
     { versao: '1.9', data: '2026-12-16', titulo: 'Acompanhamento por dias úteis ou data limite', itens: [
       { tipo: 'novo', secao: 'modulos', texto: 'Cada fase de acompanhamento pode durar um número de dias úteis ou ir até uma data limite; com a data, o app conta os dias úteis desde o fim da fase anterior. Vale no padrão do passo 1 e no botão Acompanhamento de cada projeto.' },
       { tipo: 'melhoria', secao: 'projetos', texto: 'O botão Acompanhamento mostra até quando vai o acompanhamento do projeto e fica amarelo quando uma data limite cai antes do início da fase (a fase sai da conta e os passos 2 e 3 avisam).' },

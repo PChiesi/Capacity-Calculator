@@ -4,6 +4,10 @@ Tudo o que mudou no Capacity Calculator, versão por versão (do mais recente pa
 O mesmo conteúdo aparece na ferramenta em **Manual › Histórico de alterações** (`#/manual/historico`).
 Gerado por `node tools/gerar-changelog.js` a partir de `assets/js/manual.js` — edite lá, não aqui.
 
+## v1.10 — 22/12/2026 · Capacity até o último projeto
+
+- **Correção:** A capacity mensal parava na quantidade de meses escolhida (ex.: dez/2028) mesmo com projeto indo até 2029. Agora o período padrão é "Até o último projeto": vai do primeiro mês até o último mês com trabalho, contando recuperação, acompanhamento e demandas. "Quantidade fixa" continua como opção. _(Manual: Passo 5 · Capacity mensal)_
+
 ## v1.9 — 16/12/2026 · Acompanhamento por dias úteis ou data limite
 
 - **Novo:** Cada fase de acompanhamento pode durar um número de dias úteis ou ir até uma data limite; com a data, o app conta os dias úteis desde o fim da fase anterior. Vale no padrão do passo 1 e no botão Acompanhamento de cada projeto. _(Manual: Passo 1 · Módulos e esforço)_

@@ -312,7 +312,17 @@
 
   /* ----- Capacity Mensal ----- */
   /** Lista de meses 'AAAA-MM' a partir de mesInicio */
-  function meses(cfg) {
+  /** Meses da capacity. Com periodo 'auto' (padrão), vai do primeiro mês até o último mês com trabalho
+      (fim mais distante entre módulos, recuperação, acompanhamento e demandas), no máximo 120 meses. */
+  function meses(cfg, ultimoDia) {
+    if (cfg.periodo !== 'fixo' && ultimoDia != null) {
+      const m0 = /^(\d{4})-(\d{2})/.exec(cfg.mesInicio || '');
+      if (m0) {
+        const f = toIso(ultimoDia);
+        const n = (+f.slice(0, 4) - +m0[1]) * 12 + (+f.slice(5, 7) - +m0[2]) + 1;
+        return meses(Object.assign({}, cfg, { periodo: 'fixo', meses: Math.max(1, Math.min(120, n)) }));
+      }
+    }
     const m0 = /^(\d{4})-(\d{2})/.exec(cfg.mesInicio || '') || [0, new Date().getFullYear(), String(new Date().getMonth() + 1).padStart(2, '0')];
     let y = +m0[1], m = +m0[2];
     const n = Math.max(1, Math.min(120, Number(cfg.meses) || 25));
@@ -345,7 +355,8 @@
     linhas = linhas || alocacao(state);
     const cal = calendar(cfg.calendario || 'uteis', state.feriados);
     const disp = disponibilidade(cfg);
-    const lista = meses(cfg);
+    const fins = linhas.filter(l => l.fim != null && l.pessoas > 0).map(l => l.fim);
+    const lista = meses(cfg, fins.length ? Math.max(...fins) : null);
     const padrao = Number(cfg.fteAtualPadrao);
     const porProjeto = new Map();
     const rows = lista.map(ym => {

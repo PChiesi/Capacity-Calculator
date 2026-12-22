@@ -514,7 +514,8 @@
       `<button class="btn" data-act="print">${icon('print')}Imprimir</button><button class="btn" data-act="excel">${icon('download')}Excel</button>`)}
       <div class="card card-pad opts">
         <div class="opt"><span class="opt-l">${icon('calendar')}Primeiro mês</span>${campoMes(cfg.mesInicio, `data-act="cfg-mes" data-k="cfg-mes" aria-label="Primeiro mês"`, 'input-sm')}</div>
-        <div class="opt"><span class="opt-l">Quantidade de meses</span><input type="text" inputmode="decimal" autocomplete="off" class="input input-sm num-in" min="1" max="120" data-act="cfg-meses" data-k="cfg-meses" value="${cfg.meses}" aria-label="Quantidade de meses"></div>
+        <div class="opt"><span class="opt-l">Período</span><div class="segmented" role="group"><button class="${cfg.periodo !== 'fixo' ? 'on' : ''}" data-act="cfg-periodo" data-v="auto" data-tip="Vai do primeiro mês até o último mês com trabalho (módulos, recuperação, acompanhamento e demandas)">Até o último projeto</button><button class="${cfg.periodo === 'fixo' ? 'on' : ''}" data-act="cfg-periodo" data-v="fixo" data-tip="Mostra uma quantidade fixa de meses">Quantidade fixa</button></div>${cfg.periodo === 'fixo' ? '' : `<small class="muted">${M.length} meses: ${Charts.mesCurto(M[0].mes)} a ${Charts.mesCurto(M[M.length - 1].mes)}</small>`}</div>
+        ${cfg.periodo !== 'fixo' ? '' : `<div class="opt"><span class="opt-l">Quantidade de meses</span><input type="text" inputmode="decimal" autocomplete="off" class="input input-sm num-in" min="1" max="120" data-act="cfg-meses" data-k="cfg-meses" value="${cfg.meses}" aria-label="Quantidade de meses"></div>`}
         <div class="opt"><span class="opt-l">${icon('users')}FTE atual (todos os meses)</span><input type="text" inputmode="decimal" autocomplete="off" class="input input-sm num-in" min="0" step="0.5" data-act="cfg-fte" data-k="cfg-fte" value="${cfg.fteAtualPadrao}" aria-label="FTE atual padrão"></div>
         <div class="opt"><span class="opt-l" data-tip="Parte do tempo da equipe que sobra para os projetos e demandas, tirando férias, reuniões e afins">Disponibilidade da equipe</span><span class="pct-in"><input type="text" inputmode="decimal" autocomplete="off" class="input input-sm num-in" min="10" max="100" step="5" data-act="cfg-disp" data-k="cfg-disp" value="${Math.round(cap.disponibilidade * 100)}" aria-label="Disponibilidade da equipe"><i>%</i></span></div>
         <div class="opt grow r"><button class="btn btn-sm btn-ghost" data-act="fte-limpar" ${Object.keys(st.fteAtual).length ? '' : 'disabled'} data-tip="Volta todos os meses para o FTE atual padrão">${icon('refresh')}Limpar ajustes por mês</button></div>
@@ -648,7 +649,7 @@
           <dt>Início do planejamento</dt><dd>${fmtD(Calc.inicioPlanejamento(cfg))} · projeto que começaria antes: ${{ ignorar: 'considerado já feito', apertar: 'módulos apertados até o fim de vigência', recuperar: 'recuperado com pessoas a mais até o fim de vigência' }[modoAntes(cfg)]} · <a href="#/capacity">mudar</a></dd>
           <dt>Disponibilidade da equipe</dt><dd>${Math.round(Calc.disponibilidade(cfg) * 100)}% · <a href="#/capacity">mudar</a></dd>
           <dt>Dia de trabalho</dt><dd>${fmtHoras(cfg.cargaDiaria)} (converte as horas das demandas em pessoas) · <a href="#/alocacao">mudar</a></dd>
-          <dt>Período da capacity</dt><dd>${cfg.meses} meses a partir de ${Charts.mesCurto(cfg.mesInicio)} · FTE atual ${num(cfg.fteAtualPadrao, 1)} · <a href="#/capacity">mudar</a></dd></dl>
+          <dt>Período da capacity</dt><dd>${cfg.periodo === 'fixo' ? `${cfg.meses} meses` : 'até o último mês com trabalho'} a partir de ${Charts.mesCurto(cfg.mesInicio)} · FTE atual ${num(cfg.fteAtualPadrao, 1)} · <a href="#/capacity">mudar</a></dd></dl>
 </div>
         <div class="card card-pad"><h3>Onde ficam os dados</h3><ul class="plain-list">
           <li>Tudo fica salvo <b>neste navegador, neste computador</b>. Nada vai para a internet.</li>
@@ -764,6 +765,7 @@
   const fase = (s, id) => s.acompanhamento.find(f => f.id === id);
   const moverFase = (id, dir) => Store.set(s => { const a = s.acompanhamento, i = a.findIndex(f => f.id === id), j = i + dir; if (i < 0 || j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; });
   const ON_CLICK = {
+    'cfg-periodo': d => Store.set(s => { s.config.periodo = d.v; if (d.v === 'fixo') s.config.meses = Calc.capacity(Object.assign({}, s, { config: Object.assign({}, s.config, { periodo: 'auto' }) })).meses.length; }),
     'ac-add': () => { Store.set(s => { s.acompanhamento.push({ id: Store.uid('a'), nome: 'Nova fase', dias: '', dedicacao: 0.5, ativo: true }); }); focarUltimo('[data-act="ac-nome"]'); },
     'ac-sugestao': () => Store.set(s => { SUGESTAO_ACOMP.forEach(([nome, dias, dedicacao]) => s.acompanhamento.push({ id: Store.uid('a'), nome, dias, dedicacao, ativo: true })); }),
     'ac-up': d => moverFase(d.id, -1),

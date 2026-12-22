@@ -1627,7 +1627,17 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
   /* ----- Capacity Mensal ----- */
   /** Lista de meses 'AAAA-MM' a partir de mesInicio */
-  function meses(cfg) {
+  /** Meses da capacity. Com periodo 'auto' (padrão), vai do primeiro mês até o último mês com trabalho
+      (fim mais distante entre módulos, recuperação, acompanhamento e demandas), no máximo 120 meses. */
+  function meses(cfg, ultimoDia) {
+    if (cfg.periodo !== 'fixo' && ultimoDia != null) {
+      const m0 = /^(\d{4})-(\d{2})/.exec(cfg.mesInicio || '');
+      if (m0) {
+        const f = toIso(ultimoDia);
+        const n = (+f.slice(0, 4) - +m0[1]) * 12 + (+f.slice(5, 7) - +m0[2]) + 1;
+        return meses(Object.assign({}, cfg, { periodo: 'fixo', meses: Math.max(1, Math.min(120, n)) }));
+      }
+    }
     const m0 = /^(\d{4})-(\d{2})/.exec(cfg.mesInicio || '') || [0, new Date().getFullYear(), String(new Date().getMonth() + 1).padStart(2, '0')];
     let y = +m0[1], m = +m0[2];
     const n = Math.max(1, Math.min(120, Number(cfg.meses) || 25));
@@ -1660,7 +1670,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     linhas = linhas || alocacao(state);
     const cal = calendar(cfg.calendario || 'uteis', state.feriados);
     const disp = disponibilidade(cfg);
-    const lista = meses(cfg);
+    const fins = linhas.filter(l => l.fim != null && l.pessoas > 0).map(l => l.fim);
+    const lista = meses(cfg, fins.length ? Math.max(...fins) : null);
     const padrao = Number(cfg.fteAtualPadrao);
     const porProjeto = new Map();
     const rows = lista.map(ym => {
@@ -1814,7 +1825,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     disponibilidade: 1,           // parte do tempo da equipe que vai para projetos e demandas
     cargaDiaria: 7.75,            // horas de um dia de trabalho (7:45): converte as horas das demandas em pessoas
     mesInicio: '',
-    meses: 25,
+    meses: 25,                    // usado só com periodo 'fixo'
+    periodo: 'auto',              // 'auto' (até o último mês com trabalho) | 'fixo' (quantidade de meses)
     fteAtualPadrao: 4,
   };
 
@@ -2779,7 +2791,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       </ul>` },
     { id: 'capacity', grupo: 'passos', titulo: 'Passo 5 · Capacity mensal', html: `
       <ul>
-        <li>Escolha o <b>primeiro mês</b>, a <b>quantidade de meses</b> e o <b>FTE atual</b> (a equipe de hoje). Para um mês diferente, mude direto na linha <b>FTE atual</b> da tabela (fica destacado); <b>Limpar ajustes por mês</b> desfaz.</li>
+        <li>Escolha o <b>primeiro mês</b>, o <b>período</b> (<i>Até o último projeto</i>, padrão, vai até o último mês com trabalho; ou <i>Quantidade fixa</i> de meses) e o <b>FTE atual</b> (a equipe de hoje). Para um mês diferente, mude direto na linha <b>FTE atual</b> da tabela (fica destacado); <b>Limpar ajustes por mês</b> desfaz.</li>
         <li><b>Disponibilidade da equipe</b> (%), <b>início do planejamento</b> (vazio = 1º dia do primeiro mês) e o que fazer com <b>projeto que começaria antes</b> dele: <b>recuperar com pessoas a mais</b> (padrão), apertar os módulos ou considerar já feito.</li>
         <li><b>Recuperação de atraso</b> (padrão): o cronograma e o fim de vigência não mudam. Os dias do cronograma que caíam antes do início do planejamento são o <b>atraso</b>; o esforço deles é refeito em paralelo, do início do planejamento até o fim de vigência. <b>Pessoas a mais = esforço atrasado ÷ dias que sobram</b>, arredondado para cima. Exemplo: 50 dias de atraso e 30 dias até o fim de vigência = 50 ÷ 30 = 1,67, ou seja, <b>2 pessoas a mais</b> (uma pelos 30 dias e outra por 20 dias), além da pessoa que segue o cronograma. A linha do tempo mostra, embaixo do projeto, os dias de atraso (cinza) e a recuperação (vermelho); o quadro <b>Recuperação de atraso</b> aparece nos passos 3 e 5, e a capacity soma a recuperação no FTE necessário, com uma linha separada na tabela.</li>
         <li>Indicadores: pessoas a mais no pico, pico de FTE necessário, maior FTE adicional, meses acima da equipe e média.</li>
@@ -2864,6 +2876,9 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
+    { versao: '1.10', data: '2026-12-22', titulo: 'Capacity até o último projeto', itens: [
+      { tipo: 'correcao', secao: 'capacity', texto: 'A capacity mensal parava na quantidade de meses escolhida (ex.: dez/2028) mesmo com projeto indo até 2029. Agora o período padrão é "Até o último projeto": vai do primeiro mês até o último mês com trabalho, contando recuperação, acompanhamento e demandas. "Quantidade fixa" continua como opção.' },
+    ] },
     { versao: '1.9', data: '2026-12-16', titulo: 'Acompanhamento por dias úteis ou data limite', itens: [
       { tipo: 'novo', secao: 'modulos', texto: 'Cada fase de acompanhamento pode durar um número de dias úteis ou ir até uma data limite; com a data, o app conta os dias úteis desde o fim da fase anterior. Vale no padrão do passo 1 e no botão Acompanhamento de cada projeto.' },
       { tipo: 'melhoria', secao: 'projetos', texto: 'O botão Acompanhamento mostra até quando vai o acompanhamento do projeto e fica amarelo quando uma data limite cai antes do início da fase (a fase sai da conta e os passos 2 e 3 avisam).' },
@@ -3492,7 +3507,8 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       `<button class="btn" data-act="print">${icon('print')}Imprimir</button><button class="btn" data-act="excel">${icon('download')}Excel</button>`)}
       <div class="card card-pad opts">
         <div class="opt"><span class="opt-l">${icon('calendar')}Primeiro mês</span>${campoMes(cfg.mesInicio, `data-act="cfg-mes" data-k="cfg-mes" aria-label="Primeiro mês"`, 'input-sm')}</div>
-        <div class="opt"><span class="opt-l">Quantidade de meses</span><input type="text" inputmode="decimal" autocomplete="off" class="input input-sm num-in" min="1" max="120" data-act="cfg-meses" data-k="cfg-meses" value="${cfg.meses}" aria-label="Quantidade de meses"></div>
+        <div class="opt"><span class="opt-l">Período</span><div class="segmented" role="group"><button class="${cfg.periodo !== 'fixo' ? 'on' : ''}" data-act="cfg-periodo" data-v="auto" data-tip="Vai do primeiro mês até o último mês com trabalho (módulos, recuperação, acompanhamento e demandas)">Até o último projeto</button><button class="${cfg.periodo === 'fixo' ? 'on' : ''}" data-act="cfg-periodo" data-v="fixo" data-tip="Mostra uma quantidade fixa de meses">Quantidade fixa</button></div>${cfg.periodo === 'fixo' ? '' : `<small class="muted">${M.length} meses: ${Charts.mesCurto(M[0].mes)} a ${Charts.mesCurto(M[M.length - 1].mes)}</small>`}</div>
+        ${cfg.periodo !== 'fixo' ? '' : `<div class="opt"><span class="opt-l">Quantidade de meses</span><input type="text" inputmode="decimal" autocomplete="off" class="input input-sm num-in" min="1" max="120" data-act="cfg-meses" data-k="cfg-meses" value="${cfg.meses}" aria-label="Quantidade de meses"></div>`}
         <div class="opt"><span class="opt-l">${icon('users')}FTE atual (todos os meses)</span><input type="text" inputmode="decimal" autocomplete="off" class="input input-sm num-in" min="0" step="0.5" data-act="cfg-fte" data-k="cfg-fte" value="${cfg.fteAtualPadrao}" aria-label="FTE atual padrão"></div>
         <div class="opt"><span class="opt-l" data-tip="Parte do tempo da equipe que sobra para os projetos e demandas, tirando férias, reuniões e afins">Disponibilidade da equipe</span><span class="pct-in"><input type="text" inputmode="decimal" autocomplete="off" class="input input-sm num-in" min="10" max="100" step="5" data-act="cfg-disp" data-k="cfg-disp" value="${Math.round(cap.disponibilidade * 100)}" aria-label="Disponibilidade da equipe"><i>%</i></span></div>
         <div class="opt grow r"><button class="btn btn-sm btn-ghost" data-act="fte-limpar" ${Object.keys(st.fteAtual).length ? '' : 'disabled'} data-tip="Volta todos os meses para o FTE atual padrão">${icon('refresh')}Limpar ajustes por mês</button></div>
@@ -3626,7 +3642,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
           <dt>Início do planejamento</dt><dd>${fmtD(Calc.inicioPlanejamento(cfg))} · projeto que começaria antes: ${{ ignorar: 'considerado já feito', apertar: 'módulos apertados até o fim de vigência', recuperar: 'recuperado com pessoas a mais até o fim de vigência' }[modoAntes(cfg)]} · <a href="#/capacity">mudar</a></dd>
           <dt>Disponibilidade da equipe</dt><dd>${Math.round(Calc.disponibilidade(cfg) * 100)}% · <a href="#/capacity">mudar</a></dd>
           <dt>Dia de trabalho</dt><dd>${fmtHoras(cfg.cargaDiaria)} (converte as horas das demandas em pessoas) · <a href="#/alocacao">mudar</a></dd>
-          <dt>Período da capacity</dt><dd>${cfg.meses} meses a partir de ${Charts.mesCurto(cfg.mesInicio)} · FTE atual ${num(cfg.fteAtualPadrao, 1)} · <a href="#/capacity">mudar</a></dd></dl>
+          <dt>Período da capacity</dt><dd>${cfg.periodo === 'fixo' ? `${cfg.meses} meses` : 'até o último mês com trabalho'} a partir de ${Charts.mesCurto(cfg.mesInicio)} · FTE atual ${num(cfg.fteAtualPadrao, 1)} · <a href="#/capacity">mudar</a></dd></dl>
 </div>
         <div class="card card-pad"><h3>Onde ficam os dados</h3><ul class="plain-list">
           <li>Tudo fica salvo <b>neste navegador, neste computador</b>. Nada vai para a internet.</li>
@@ -3742,6 +3758,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
   const fase = (s, id) => s.acompanhamento.find(f => f.id === id);
   const moverFase = (id, dir) => Store.set(s => { const a = s.acompanhamento, i = a.findIndex(f => f.id === id), j = i + dir; if (i < 0 || j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; });
   const ON_CLICK = {
+    'cfg-periodo': d => Store.set(s => { s.config.periodo = d.v; if (d.v === 'fixo') s.config.meses = Calc.capacity(Object.assign({}, s, { config: Object.assign({}, s.config, { periodo: 'auto' }) })).meses.length; }),
     'ac-add': () => { Store.set(s => { s.acompanhamento.push({ id: Store.uid('a'), nome: 'Nova fase', dias: '', dedicacao: 0.5, ativo: true }); }); focarUltimo('[data-act="ac-nome"]'); },
     'ac-sugestao': () => Store.set(s => { SUGESTAO_ACOMP.forEach(([nome, dias, dedicacao]) => s.acompanhamento.push({ id: Store.uid('a'), nome, dias, dedicacao, ativo: true })); }),
     'ac-up': d => moverFase(d.id, -1),

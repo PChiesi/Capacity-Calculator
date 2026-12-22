@@ -14,7 +14,7 @@ function igual(rotulo, a, b) {
 }
 const fer = anos => anos.flatMap(y => Calc.feriadosSP(y).map(f => f.data));
 const estado = (extra = {}) => Object.assign({
-  config: { calendario: 'uteis', menorQue1: 'inteiro', minimoModulo: 'nao', cargaDiaria: 7.75, mesInicio: '2027-03', meses: 2, fteAtualPadrao: 0 },
+  config: { calendario: 'uteis', menorQue1: 'inteiro', minimoModulo: 'nao', periodo: 'fixo', cargaDiaria: 7.75, mesInicio: '2027-03', meses: 2, fteAtualPadrao: 0 },
   modulos: [
     { id: 'a', nome: 'A', ativo: true, itens: [{ id: 'i1', nome: '', dias: 1 }] },
     { id: 'b', nome: 'B', ativo: true, itens: [{ id: 'i2', nome: '', dias: 1 }] },
@@ -250,6 +250,18 @@ const f27 = Calc.feriadosSP(2027).map(f => f.data);
   igual('data limite antes do início: fase fica de fora com aviso', cr4.acompanhamento.length + '/' + cr4.avisosAcomp.length, '1/1');
   st.acompanhamento[0].modo = 'data'; st.acompanhamento[0].ate = '2027-03-17'; st.projetos[0].acomp = {};
   igual('data limite no padrão: Apoio a TI de 15/03 a 17/03', Calc.cronograma(st, st.projetos[0]).acompanhamento[0].diasUteis, 3);
+}
+
+{
+  // Período automático: projeto com acompanhamento até meados de 2029 → a capacity vai até lá
+  const st = estado({ projetos: [{ id: 'p', nome: 'P', dias: 10, fim: '2029-06-15', modulos: {} }] });
+  st.config.mesInicio = '2027-01'; st.config.meses = 24; st.config.periodo = 'auto';
+  const cap = Calc.capacity(st);
+  igual('período automático: começa em jan/2027', cap.meses[0].mes, '2027-01');
+  igual('período automático: termina em jun/2029', cap.meses[cap.meses.length - 1].mes, '2029-06');
+  igual('período automático: nada depois do último mês', cap.fora.depois, 0);
+  st.config.periodo = 'fixo';
+  igual('período fixo: 24 meses e avisa o que ficou depois', Calc.capacity(st).meses.length + '/' + (Calc.capacity(st).fora.depois > 0), '24/true');
 }
 
 /* 5) Exemplo: a soma da capacity fecha com o esforço de todas as linhas */
