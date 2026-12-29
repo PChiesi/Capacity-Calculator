@@ -335,3 +335,25 @@ details.man-s { margin-bottom: 8px; }
   .sx-wrap:last-child { break-after: auto; }
   .sx-slide { transform: none; }
 }
+
+/* Blocos e prazo do time de projetos na linha do tempo */
+.g-grp-bg { fill: color-mix(in srgb, var(--green) 9%, transparent); }
+.g-grp { font-size: 12px; font-weight: 700; fill: var(--green); text-transform: uppercase; letter-spacing: .03em; }
+.g-grp-n { font-weight: 400; fill: var(--text-3); }
+.g-prazo { fill: none; stroke: var(--red); stroke-width: 2; }
+.g-prazo.ok { stroke: var(--azul, #003960); }
+.legend i.lg-prazo { background: none; border: 2px solid var(--red); border-bottom: 0; height: 6px; border-radius: 0; }
+.legend i.lg-prazo.ok { border-color: #003960; }
+.g-sub { font-size: 10.5px; fill: var(--text-3); }
+
+.tr-grp td { background: color-mix(in srgb, var(--green) 8%, transparent); color: var(--green); font-weight: 700; text-transform: uppercase; font-size: 12px; letter-spacing: .03em; }
+.d-block { display: block; }
+.dir-opts { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.opt-grow { flex: 1 1 420px; }
+.bloco-chip { display: inline-flex; align-items: center; gap: 2px; }
+.bloco-chip .input { width: 150px; }
+.w-num { width: 64px; }
+.seg-sm button { padding: 4px 10px; font-size: 12.5px; }
+.t-dir .date-wrap { max-width: 160px; }
+.kpis-6 { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.t-res td:first-child { min-width: 190px; }

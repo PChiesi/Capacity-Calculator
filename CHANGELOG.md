@@ -4,6 +4,14 @@ Tudo o que mudou no Capacity Calculator, versão por versão (do mais recente pa
 O mesmo conteúdo aparece na ferramenta em **Manual › Histórico de alterações** (`#/manual/historico`).
 Gerado por `node tools/gerar-changelog.js` a partir de `assets/js/manual.js` — edite lá, não aqui.
 
+## v1.12 — 29/12/2026 · Cronograma para a diretoria
+
+- **Novo:** Prazo do time de projetos: por padrão 2 meses antes do fim de vigência (ajustável) ou a data de cada projeto. O cronograma compara o tempo planejado com esse prazo, no resumo, nos indicadores e na linha do tempo. _(Manual: Passo 3 · Cronograma)_
+- **Novo:** Blocos definidos por você: os projetos aparecem agrupados em linhas na linha do tempo, no resumo e nos slides. _(Manual: Passo 3 · Cronograma)_
+- **Novo:** Quantidade de produtos e sistema de cada projeto (só core ou core + cotador), só no cronograma. _(Manual: Passo 3 · Cronograma)_
+- **Novo:** PowerPoint completo do cronograma para a diretoria: resumo, linha do tempo por bloco, comparativo com o prazo e pontos de atenção. Também dá para ver e apresentar na tela Apresentação. _(Manual: Apresentação para a liderança)_
+- **Correção:** O PowerPoint da apresentação para a liderança tinha uma cor do tema sem valor; agora o arquivo sai com o tema completo. _(Manual: Apresentação para a liderança)_
+
 ## v1.11 — 22/12/2026 · Apresentação para a liderança
 
 - **Novo:** Nova tela Apresentação (no menu e no passo 5): três slides com os principais números e impactos, para defender a contratação de pessoas. Dá para apresentar em tela cheia, baixar em PowerPoint editável ou salvar em PDF. _(Manual: Apresentação para a liderança)_

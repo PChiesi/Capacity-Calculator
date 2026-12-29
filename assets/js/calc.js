@@ -186,6 +186,29 @@
     return out;
   }
 
+  /* ----- Prazo do time de projetos ----- */
+  /** Mesmo dia N meses antes (dia que não existe vira o último do mês) */
+  function menosMeses(d, n) {
+    const x = new Date(d * DAY), y = x.getUTCFullYear(), m = x.getUTCMonth() - n, dia = x.getUTCDate();
+    const ult = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    return Math.round(Date.UTC(y, m, Math.min(dia, ult)) / DAY);
+  }
+  /** Compara o cronograma com o prazo dado pelo time de projetos: por padrão, os N meses (config.prazoMeses, 2)
+      antes do fim de vigência; cada projeto pode ter a sua data de início (p.prazoInicio). */
+  function prazoProjetos(state, cr) {
+    const cfg = state.config || {};
+    if (cr.fimUtil == null || cr.inicio == null) return null;
+    const cal = calendar(cfg.calendario || 'uteis', state.feriados);
+    const n = Number(cfg.prazoMeses) >= 0 && cfg.prazoMeses !== '' ? Number(cfg.prazoMeses) : 2;
+    const proprio = toDay(cr.projeto.prazoInicio);
+    const base = proprio != null ? proprio : menosMeses(cr.fimVigencia, n);
+    const inicio = cal.workday(base - 1, 1); // dia útil igual ou seguinte
+    const dias = inicio <= cr.fimUtil ? cal.networkdays(inicio, cr.fimUtil) : 0;
+    const diferenca = cr.diasCronograma - dias; // > 0: o planejado pede mais dias que o prazo
+    return { inicio, dias, proprio: proprio != null, meses: n, diferenca, cabe: diferenca <= 0,
+      antecedencia: cr.inicio < inicio ? cal.networkdays(cr.inicio, inicio - 1) : 0 };
+  }
+
   /* ----- Alocação: esforço de cada módulo e pessoas necessárias ----- */
   /** Carga diária em horas (padrão 7h45). Só converte as horas por dia das demandas em pessoas. */
   const cargaDiaria = cfg => Number(cfg.cargaDiaria) || 7.75;
@@ -425,7 +448,7 @@
 
   const Calc = {
     toDay, toIso, weekday, calendar, round0, diasModulo, modulosDoProjeto, resumoModulos,
-    cronograma, alocacao, fasesDoProjeto, cargaDiaria, fatorReap, inicioPlanejamento, comprimir, atraso, equipeRecuperacao, disponibilidade, capacity, meses, limitesMes, fteNoMes, pascoa, feriadosSP,
+    cronograma, alocacao, fasesDoProjeto, prazoProjetos, menosMeses, cargaDiaria, fatorReap, inicioPlanejamento, comprimir, atraso, equipeRecuperacao, disponibilidade, capacity, meses, limitesMes, fteNoMes, pascoa, feriadosSP,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Calc;
   else root.Calc = Calc;

@@ -75,6 +75,12 @@
         <li><b>Linha do tempo</b>: uma linha por projeto, com os módulos coloridos em sequência e ◆ no fim de vigência. Passe o mouse numa barra para ver as datas. Em <b>Escala</b> você escolhe como ver: <b>Caber na tela</b> (tudo de uma vez), <b>Trimestres</b>, <b>Meses</b> ou <b>Semanas</b>. Nas escalas mais abertas a linha do tempo rola para o lado e os nomes dos projetos ficam fixos à esquerda. A escolha fica salva neste navegador.</li>
         <li><b>Resumo por projeto</b> e <b>Módulos de cada projeto</b> (abra um projeto para ver % do módulo, dias exatos, dias úteis, início, fim e a observação).</li>
         <li><b>Imprimir</b> gera uma página limpa (ou PDF). <b>Excel</b> exporta tudo.</li>
+        <li><b>Para a diretoria</b> (só no cronograma):
+          <ul><li><b>Prazo do time de projetos:</b> por padrão, os <i>2 meses antes do fim de vigência</i> (o número de meses é ajustável). O início do prazo é o mesmo dia, N meses antes, ou o dia útil seguinte. Cada projeto pode ter a sua própria data em <i>Início dado pelo time</i>.</li>
+            <li><b>Planejado × prazo:</b> compara os dias úteis do cronograma com os dias úteis da janela do time. <i>Cabe</i> (com a folga) ou <i>N dias a mais</i>, que é quanto o trabalho precisa começar antes do início dado. Aparece no resumo, nos indicadores e como colchete em cima da linha do tempo (azul cabe, vermelho não cabe).</li>
+            <li><b>Blocos:</b> crie quantos quiser, dê nome e escolha o bloco de cada projeto. A linha do tempo, o resumo e o PowerPoint agrupam os projetos por bloco, na ordem dos blocos; os sem bloco ficam no fim.</li>
+            <li><b>Produtos e sistema:</b> quantidade de produtos do projeto e se eles usam <i>Só core</i> ou <i>Core + cotador</i>. Só aparecem no cronograma e nos slides.</li>
+            <li><b>PowerPoint para a diretoria:</b> resumo com os números e a visão por bloco, linha do tempo por bloco, tabela comparativa e pontos de atenção. Com muitos projetos, a linha do tempo e a tabela se dividem em mais slides. <i>Ver os slides</i> abre a mesma apresentação na tela Apresentação, para mostrar em tela cheia ou salvar em PDF.</li></ul></li>
       </ul>` },
     { id: 'alocacao', grupo: 'passos', titulo: 'Passo 4 · Esforço e pessoas', html: `
       <ul>
@@ -180,6 +186,13 @@
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
+    { versao: '1.12', data: '2026-12-29', titulo: 'Cronograma para a diretoria', itens: [
+      { tipo: 'novo', secao: 'cronograma', texto: 'Prazo do time de projetos: por padrão 2 meses antes do fim de vigência (ajustável) ou a data de cada projeto. O cronograma compara o tempo planejado com esse prazo, no resumo, nos indicadores e na linha do tempo.' },
+      { tipo: 'novo', secao: 'cronograma', texto: 'Blocos definidos por você: os projetos aparecem agrupados em linhas na linha do tempo, no resumo e nos slides.' },
+      { tipo: 'novo', secao: 'cronograma', texto: 'Quantidade de produtos e sistema de cada projeto (só core ou core + cotador), só no cronograma.' },
+      { tipo: 'novo', secao: 'apresentacao', texto: 'PowerPoint completo do cronograma para a diretoria: resumo, linha do tempo por bloco, comparativo com o prazo e pontos de atenção. Também dá para ver e apresentar na tela Apresentação.' },
+      { tipo: 'correcao', secao: 'apresentacao', texto: 'O PowerPoint da apresentação para a liderança tinha uma cor do tema sem valor; agora o arquivo sai com o tema completo.' },
+    ] },
     { versao: '1.11', data: '2026-12-22', titulo: 'Apresentação para a liderança', itens: [
       { tipo: 'novo', secao: 'apresentacao', texto: 'Nova tela Apresentação (no menu e no passo 5): três slides com os principais números e impactos, para defender a contratação de pessoas. Dá para apresentar em tela cheia, baixar em PowerPoint editável ou salvar em PDF.' },
     ] },

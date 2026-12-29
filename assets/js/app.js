@@ -386,6 +386,36 @@
     </div>`;
   }
 
+  /* ----- Cronograma para a diretoria: prazo do time de projetos, blocos, produtos ----- */
+  /** Projetos na ordem dos blocos (os sem bloco no fim). Devolve também o nome do bloco de cada um. */
+  function porBloco(st, crs) {
+    const ordem = new Map(st.blocos.map((b, i) => [b.id, i]));
+    const nome = cr => { const b = st.blocos.find(x => x.id === cr.projeto.bloco); return b ? b.nome : ''; };
+    const idx = cr => (ordem.has(cr.projeto.bloco) ? ordem.get(cr.projeto.bloco) : 1e6);
+    const lista = crs.map((c, i) => [c, i]).sort((a, b) => idx(a[0]) - idx(b[0]) || a[1] - b[1]).map(x => x[0]);
+    return { lista, nome, agrupa: st.blocos.length > 0 && crs.some(c => ordem.has(c.projeto.bloco)) };
+  }
+  const prazoTxt = pz => (pz.cabe ? (pz.diferenca < 0 ? `cabe, sobram ${-pz.diferenca} dias` : 'cabe no prazo') : `${pz.diferenca} dias a mais`);
+  const badgePrazo = pz => (pz ? `<span class="badge ${pz.cabe ? 'badge-success' : 'badge-danger'}" data-tip="${pz.cabe ? 'O planejado cabe na janela dada pelo time de projetos' : `O planejado começa ${pz.antecedencia} dias úteis antes do início dado pelo time de projetos`}">${prazoTxt(pz)}</span>` : '—');
+  function cardDiretoria(st, crs, pzMap) {
+    const cfg = st.config;
+    const optBloco = p => `<option value="">Sem bloco</option>${st.blocos.map(b => `<option value="${b.id}" ${p.bloco === b.id ? 'selected' : ''}>${esc(b.nome)}</option>`).join('')}`;
+    const linhas = crs.map(c => { const p = c.projeto, pz = pzMap.get(p.id);
+      return `<tr><td><span class="pdot" style="background:${p.cor}"></span><b>${esc(p.nome)}</b></td>
+        <td><select class="input input-sm" data-act="pj-bloco" data-id="${p.id}" aria-label="Bloco do projeto">${optBloco(p)}</select></td>
+        <td><input class="input input-sm num-in" type="text" inputmode="numeric" autocomplete="off" data-act="pj-produtos" data-id="${p.id}" data-k="pp-${p.id}" value="${p.produtos === '' || p.produtos == null ? '' : p.produtos}" placeholder="—" aria-label="Quantidade de produtos"></td>
+        <td><div class="segmented seg-sm" role="group">${[['core', 'Só core', 'Os produtos usam só o sistema core'], ['cotador', 'Core + cotador', 'Os produtos têm cotador além do core']].map(([v, t, tip]) => `<button class="${p.sistema === v ? 'on' : ''}" data-act="pj-sistema" data-id="${p.id}" data-v="${v}" data-tip="${tip}">${t}</button>`).join('')}</div></td>
+        <td>${campoData(p.prazoInicio, `data-act="pj-prazo" data-id="${p.id}" data-k="pz-${p.id}" aria-label="Início dado pelo time de projetos"`, 'input-sm')}<small class="muted d-block">${p.prazoInicio ? 'data própria do projeto' : pz ? `automático: ${fmtD(pz.inicio)}` : 'falta o cronograma'}</small></td>
+        <td class="c">${badgePrazo(pz)}</td></tr>`; }).join('');
+    return `<div class="card mt-3"><div class="card-head row between wrap gap-2"><div><h3>Para a diretoria</h3><span class="hint">Só no cronograma: prazo do time de projetos, blocos e produtos. Entram na linha do tempo e no PowerPoint.</span></div>
+        <span class="row gap-1"><button class="btn" data-act="cr-slides">${icon('play')}Ver os slides</button><button class="btn btn-primary" data-act="cr-pptx">${icon('download')}PowerPoint para a diretoria</button></span></div>
+      <div class="card-pad opts dir-opts">
+        <div class="opt"><span class="opt-l">${icon('flag')}Prazo do time de projetos</span><span class="row gap-1 nowrap"><input class="input input-sm num-in w-num" type="text" inputmode="numeric" autocomplete="off" data-act="cfg-prazo" data-k="cfg-prazo" value="${cfg.prazoMeses === '' || cfg.prazoMeses == null ? 2 : cfg.prazoMeses}" aria-label="Meses antes do fim de vigência"><span class="muted">meses antes do fim de vigência</span></span></div>
+        <div class="opt opt-grow"><span class="opt-l">${icon('layers')}Blocos</span><span class="row gap-1 wrap">${st.blocos.map(b => `<span class="bloco-chip"><input class="input input-sm" data-act="bl-nome" data-id="${b.id}" data-k="bl-${b.id}" value="${esc(b.nome)}" aria-label="Nome do bloco"><button class="btn btn-sm btn-ghost btn-icon" data-act="bl-del" data-id="${b.id}" data-tip="Excluir o bloco (os projetos ficam sem bloco)" aria-label="Excluir bloco">${icon('x')}</button></span>`).join('')}<button class="btn btn-sm" data-act="bl-add">${icon('plus')}Novo bloco</button></span></div>
+      </div>
+      <div class="table-wrap"><table class="table table-sm t-dir"><thead><tr><th>Projeto</th><th>Bloco</th><th class="c">Produtos</th><th>Sistema</th><th>Início dado pelo time</th><th class="c">Planejado × prazo</th></tr></thead><tbody>${linhas}</tbody></table></div></div>`;
+  }
+
   function vCronograma() {
     const st = S();
     const crs = st.projetos.map(p => Calc.cronograma(st, p));
@@ -396,9 +426,14 @@
     const fim = ok.length ? Math.max(...ok.map(c => c.fimUtil)) : null;
     const meio = crs.reduce((s, c) => s + c.linhas.filter(l => l.menorQue1).length, 0);
     const minimos = crs.reduce((s, c) => s + c.linhas.filter(l => l.usouMinimo).length, 0);
-    const resumo = crs.map(c => `<tr class="${c.inicio == null ? 'off' : ''}"><td><span class="pdot" style="background:${c.projeto.cor}"></span><b>${esc(c.projeto.nome)}</b></td>
+    const pzMap = new Map(); ok.forEach(c => { const z = Calc.prazoProjetos(st, c); if (z) pzMap.set(c.projeto.id, z); });
+    const pzs = [...pzMap.values()], dentro = pzs.filter(z => z.cabe).length;
+    const grp = porBloco(st, crs), okG = grp.lista.filter(c => c.inicio != null);
+    let gAnt;
+    const resumo = grp.lista.map(c => (grp.agrupa && grp.nome(c) !== gAnt ? `<tr class="tr-grp"><td colspan="9">${esc((gAnt = grp.nome(c)) || 'Sem bloco')}</td></tr>` : '') + resumoLinha(c)).join('');
+    function resumoLinha(c) { const pz = pzMap.get(c.projeto.id); return  `<tr class="${c.inicio == null ? 'off' : ''}"><td><span class="pdot" style="background:${c.projeto.cor}"></span><b>${esc(c.projeto.nome)}</b>${Charts.infoProdutos(c.projeto) ? `<small class="muted d-block">${esc(Charts.infoProdutos(c.projeto))}</small>` : ''}</td>
       <td class="c">${c.dias == null ? '—' : int(c.dias)}</td><td class="c">${c.projeto.fim ? fmtIso(c.projeto.fim) : '<span class="badge badge-warning">sem data</span>'}</td>
-      <td class="c">${fmtD(c.fimUtil)}</td><td class="c strong">${fmtD(c.inicio)}</td><td class="c ${c.diasCronograma > c.dias ? 'amber-t strong' : ''}" ${c.diasCronograma > c.dias ? `data-tip="Os módulos pedem mais dias que os ${int(c.dias)} informados: vale o mínimo de cada módulo e o projeto começa antes"` : ''}>${c.diasCronograma == null ? '—' : int(c.diasCronograma)}</td><td class="c">${c.fimAcompanhamento != null ? fmtD(c.fimAcompanhamento) : '—'}</td></tr>`).join('');
+      <td class="c strong">${fmtD(c.inicio)}</td><td class="c ${c.diasCronograma > c.dias ? 'amber-t strong' : ''}" ${c.diasCronograma > c.dias ? `data-tip="Os módulos pedem mais dias que os ${int(c.dias)} informados: vale o mínimo de cada módulo e o projeto começa antes"` : ''}>${c.diasCronograma == null ? '—' : int(c.diasCronograma)}</td><td class="c">${pz ? fmtD(pz.inicio) : '—'}${pz && pz.proprio ? ' <span class="badge badge-info" data-tip="Data própria do projeto">próprio</span>' : ''}</td><td class="c">${pz ? int(pz.dias) : '—'}</td><td class="c">${badgePrazo(pz)}</td><td class="c">${c.fimAcompanhamento != null ? fmtD(c.fimAcompanhamento) : '—'}</td></tr>`; }
     const detalhes = ok.map(c => {
       const id = 'cr-' + c.projeto.id;
       return `<details class="card det" data-det="${id}" ${aberto.has(id) ? 'open' : ''}><summary><span class="pdot" style="background:${c.projeto.cor}"></span><b>${esc(c.projeto.nome)}</b>
@@ -412,18 +447,20 @@
       ${avisoReplanejados(st)}
       ${(() => { const a = projetosAntes(st); if (!a.length) return ''; const modo = modoAntes(st.config);
         return dica(`<b>${a.length === 1 ? '1 projeto começaria' : a.length + ' projetos começariam'} antes do início do planejamento (${fmtD(Calc.inicioPlanejamento(st.config))}):</b> ${a.map(c => `${esc(c.projeto.nome)} (${fmtD(c.inicio)})`).join(', ')}. ${modo === 'recuperar' ? 'O cronograma continua igual e o trabalho dos dias que ficaram para trás vira uma <b>recuperação</b>, com pessoas a mais até o fim de vigência (veja abaixo e na linha do tempo).' : modo === 'apertar' ? 'Na alocação e na capacity, os módulos deles são <b>apertados</b> até o fim de vigência, com mais pessoas ao mesmo tempo.' : 'Na capacity, o trabalho de antes é considerado <b>já feito</b>.'} Mude isso no <a href="#/capacity">passo 5</a>.`, 'warn'); })()}
-      <div class="kpis mt-3">${stat('Projetos no cronograma', `${ok.length}<small>/${crs.length}</small>`, crs.length - ok.length ? `${crs.length - ok.length} sem fim de vigência ou dias` : 'todos calculados')}
+      ${cardDiretoria(st, grp.lista, pzMap)}
+      <div class="kpis kpis-6 mt-3">${stat('Projetos no cronograma', `${ok.length}<small>/${crs.length}</small>`, crs.length - ok.length ? `${crs.length - ok.length} sem fim de vigência ou dias` : 'todos calculados')}
         ${stat('Primeiro início', fmtD(ini), ini != null ? 'o projeto que começa antes' : '')}
         ${stat('Último fim', fmtD(fim), fim != null ? 'o fim de vigência mais distante' : '')}
+        ${stat('Dentro do prazo do time', pzs.length ? `${dentro}<small>/${pzs.length}</small>` : '—', pzs.length ? (pzs.length - dentro ? `${pzs.length - dentro} ${pzs.length - dentro === 1 ? 'pede' : 'pedem'} mais dias que o prazo` : 'todos cabem na janela') : '', pzs.length - dentro ? 'red' : '')}
         ${stat('Módulos no mínimo', int(minimos), st.config.minimoModulo === 'nao' ? 'opção desligada: só a proporção' : 'a proporção deu menos que os dias do módulo', minimos ? 'amber' : '')}
         ${stat('Módulos com menos de 1 dia', int(meio), st.config.menorQue1 === 'divide' ? 'dividem o dia com o vizinho' : 'contados como 1 dia inteiro', meio ? 'amber' : '')}</div>
-      ${ok.length ? `<div class="card card-pad mt-3"><div class="card-title"><div><h3>Linha do tempo</h3><span class="hint">Passe o mouse numa barra para ver as datas do módulo. ◆ = fim de vigência. Nas escalas maiores, role para os lados.</span></div>
+      ${ok.length ? `<div class="card card-pad mt-3"><div class="card-title"><div><h3>Linha do tempo</h3><span class="hint">Passe o mouse numa barra para ver as datas do módulo. ◆ = fim de vigência. Colchete em cima = prazo do time de projetos (azul cabe, vermelho não cabe). Nas escalas maiores, role para os lados.</span></div>
           <div class="gantt-tools"><span class="opt-l">Escala</span><div class="segmented" role="group">${Object.entries(Charts.ESCALAS).map(([k, e]) => `<button class="${escalaGantt() === k ? 'on' : ''}" data-act="gantt-escala" data-v="${k}">${e.nome}</button>`).join('')}</div></div></div>
-        ${Charts.gantt(st, ok, { escala: escalaGantt(), recuperacao: recMap })}${Charts.legendaModulos(st, new Set(ok.flatMap(c => c.linhas.map(l => l.modulo.id))))}${Charts.legendaFases(st, new Set(ok.flatMap(c => c.acompanhamento.map(a => a.fase.id))))}${recs.length ? '<div class="legend"><span><i class="lg-perdido"></i>Dias de atraso (antes do início do planejamento)</span><span><i style="background:var(--red)"></i>Recuperação: pessoas a mais até o fim de vigência</span></div>' : ''}</div>`
+        ${Charts.gantt(st, okG, { escala: escalaGantt(), recuperacao: recMap, prazo: pzMap, grupoDe: grp.agrupa ? c => grp.nome(c) : null })}${Charts.legendaModulos(st, new Set(ok.flatMap(c => c.linhas.map(l => l.modulo.id))))}${Charts.legendaFases(st, new Set(ok.flatMap(c => c.acompanhamento.map(a => a.fase.id))))}${recs.length ? '<div class="legend"><span><i class="lg-perdido"></i>Dias de atraso (antes do início do planejamento)</span><span><i style="background:var(--red)"></i>Recuperação: pessoas a mais até o fim de vigência</span></div>' : ''}</div>`
         : `<div class="card mt-3"><div class="empty">${icon('gantt')}<b>Nada para mostrar ainda</b><span>Informe os dias úteis e o fim de vigência dos projetos no <a href="#/projetos">passo 2</a>.</span></div></div>`}
       ${cardRecuperacao(recs)}
-      <div class="card mt-3"><div class="card-head"><h3>Resumo por projeto</h3></div><div class="table-wrap"><table class="table table-sm">
-        <thead><tr><th>Projeto</th><th class="c">Dias úteis</th><th class="c">Fim de vigência</th><th class="c">Fim (dia útil)</th><th class="c">Início</th><th class="c">Dias no cronograma</th><th class="c">Acompanhamento até</th></tr></thead><tbody>${resumo}</tbody></table></div></div>
+      <div class="card mt-3"><div class="card-head"><h3>Resumo por projeto</h3><span class="hint">Prazo do time de projetos: ${st.config.prazoMeses ?? 2} ${Number(st.config.prazoMeses ?? 2) === 1 ? 'mês' : 'meses'} antes do fim de vigência, ou a data própria do projeto.</span></div><div class="table-wrap"><table class="table table-sm t-res">
+        <thead><tr><th>Projeto</th><th class="c">Dias úteis</th><th class="c">Fim de vigência</th><th class="c">Início planejado</th><th class="c">Dias no cronograma</th><th class="c" data-tip="Início da janela dada pelo time de projetos">Início do prazo</th><th class="c">Dias do prazo</th><th class="c">Planejado × prazo</th><th class="c">Acompanhamento até</th></tr></thead><tbody>${resumo}</tbody></table></div></div>
       ${ok.length ? `<div class="row between mt-4 mb-2"><h2 class="sec-t m0">Módulos de cada projeto</h2><span class="row gap-1"><button class="btn btn-sm btn-ghost" data-act="det-all" data-v="1">Abrir todos</button><button class="btn btn-sm btn-ghost" data-act="det-all" data-v="0">Fechar todos</button></span></div><div class="col gap-2">${detalhes}</div>` : ''}
       ${navPassos('cronograma')}`;
   }
@@ -660,16 +697,24 @@
   }
 
   /* ======================= Apresentação para a liderança ======================= */
+  let deck = sessionStorage.getItem('cc:deck') === 'cronograma' ? 'cronograma' : 'lideranca';
+  const htmlDeck = st => (deck === 'cronograma' ? Apresentacao.htmlCronograma(st) : Apresentacao.html(st));
   function vApresentacao() {
     const st = S();
-    const vazio = !st.projetos.some(p => Calc.cronograma(st, p).inicio != null) && !st.demandas.length;
-    return `<div class="sx-view"><div class="ds-page-head sx-head"><div><div class="eyebrow">Resultado</div><h1>Apresentação para a liderança</h1><p>Três slides com os principais números e impactos do planejamento, para defender a contratação de pessoas. Tudo sai dos dados preenchidos nos passos 1 a 5 e se atualiza sozinho.</p></div><div class="row gap-1 row-wrap">${`<button class="btn btn-primary" data-act="sx-apresentar" ${vazio ? 'disabled' : ''}>${icon('play')}Apresentar</button><button class="btn" data-act="sx-pptx" ${vazio ? 'disabled' : ''}>${icon('download')}PowerPoint</button><button class="btn" data-act="print" ${vazio ? 'disabled' : ''}>${icon('print')}PDF / imprimir</button>`}</div></div>
+    const semCron = !st.projetos.some(p => Calc.cronograma(st, p).inicio != null);
+    const vazio = deck === 'cronograma' ? semCron : semCron && !st.demandas.length;
+    const nCron = semCron ? 0 : Apresentacao.slidesCronograma(st).length;
+    const seg = `<div class="segmented mt-2" role="group"><button class="${deck === 'lideranca' ? 'on' : ''}" data-act="sx-deck" data-v="lideranca">Para a liderança · 3 slides</button><button class="${deck === 'cronograma' ? 'on' : ''}" data-act="sx-deck" data-v="cronograma">Cronograma para a diretoria${nCron ? ` · ${nCron} slides` : ''}</button></div>`;
+    const tit = deck === 'cronograma' ? 'Cronograma para a diretoria' : 'Apresentação para a liderança';
+    const txt = deck === 'cronograma' ? 'O cronograma em slides: resumo, linha do tempo por bloco, o planejado na ferramenta comparado com o prazo do time de projetos e os pontos de atenção. Blocos, produtos e prazo são definidos no passo 3.'
+      : 'Três slides com os principais números e impactos do planejamento, para defender a contratação de pessoas. Tudo sai dos dados preenchidos nos passos 1 a 5 e se atualiza sozinho.';
+    return `<div class="sx-view"><div class="ds-page-head sx-head"><div><div class="eyebrow">Resultado</div><h1>${tit}</h1><p>${txt}</p>${seg}</div><div class="row gap-1 row-wrap">${`<button class="btn btn-primary" data-act="sx-apresentar" ${vazio ? 'disabled' : ''}>${icon('play')}Apresentar</button><button class="btn" data-act="sx-pptx" ${vazio ? 'disabled' : ''}>${icon('download')}PowerPoint</button><button class="btn" data-act="print" ${vazio ? 'disabled' : ''}>${icon('print')}PDF / imprimir</button>`}</div></div>
       ${vazio ? `<div class="card"><div class="empty">${icon('folder')}<b>Nada para apresentar ainda</b><span>Cadastre módulos e projetos com fim de vigência, ou abra o exemplo fictício.</span></div></div>`
-        : `${dica('<b>Apresentar</b> abre em tela cheia: use as setas do teclado (ou clique) para passar os slides e Esc para sair. O <b>PowerPoint</b> sai com formas editáveis. Mude os dados nos passos e os slides acompanham.')}<div class="sx-deck mt-3">${Apresentacao.html(st)}</div>`}</div>`;
+        : `${dica('<b>Apresentar</b> abre em tela cheia: use as setas do teclado (ou clique) para passar os slides e Esc para sair. O <b>PowerPoint</b> sai com formas editáveis. Mude os dados nos passos e os slides acompanham.')}<div class="sx-deck mt-3">${htmlDeck(st)}</div>`}</div>`;
   }
   function ajustarSlides() { document.querySelectorAll('.sx-wrap').forEach(w => w.style.setProperty('--k', w.clientWidth / Apresentacao.W)); }
   function apresentar() {
-    const html = Apresentacao.html(S());
+    const html = htmlDeck(S());
     const ov = document.createElement('div');
     ov.className = 'sx-present';
     ov.innerHTML = `${html}<div class="sx-ctrl"><button type="button" data-p="-1" aria-label="Slide anterior">‹</button><span></span><button type="button" data-p="1" aria-label="Próximo slide">›</button><button type="button" data-x aria-label="Sair">×</button></div>`;
@@ -773,6 +818,11 @@
     'proj-nome': (e, d) => Store.set(() => { proj(d.id).nome = e.target.value.trim() || 'Projeto'; }),
     'proj-dias': (e, d) => numeroOk(e) && Store.set(() => { proj(d.id).dias = lerNum(e.target.value); }),
     'proj-fim': (e, d) => { const v = dataDoCampo(e); if (v !== undefined) Store.set(() => { proj(d.id).fim = v; }); },
+    'pj-bloco': (e, d) => Store.set(() => { proj(d.id).bloco = e.target.value; }),
+    'pj-produtos': (e, d) => { if (!numeroOk(e)) return; const n = lerNum(e.target.value); Store.set(() => { proj(d.id).produtos = n === '' || n == null ? '' : Math.max(0, Math.round(n)); }); },
+    'pj-prazo': (e, d) => { const v = dataDoCampo(e); if (v !== undefined) Store.set(() => { proj(d.id).prazoInicio = v; }); },
+    'bl-nome': (e, d) => Store.set(s => { const b = s.blocos.find(x => x.id === d.id); if (b) b.nome = e.target.value.trim() || 'Bloco'; }),
+    'cfg-prazo': e => { if (!numeroOk(e)) return; const n = lerNum(e.target.value); Store.set(s => { s.config.prazoMeses = n === '' || n == null ? 2 : Math.max(0, Math.min(60, Math.round(n))); }); },
     'proj-cor': (e, d) => Store.set(() => { proj(d.id).cor = e.target.value; }),
     'al-ini': (e, d) => { const v = dataDoCampo(e); if (v !== undefined) Store.set(() => { modCfg(proj(d.p), d.m).ini = v; }); },
     'al-fim': (e, d) => { const v = dataDoCampo(e); if (v !== undefined) Store.set(() => { modCfg(proj(d.p), d.m).fim = v; }); },
@@ -815,6 +865,10 @@
     'proj-del': async d => { const p = proj(d.id); if (await UI.confirm({ title: `Excluir o projeto “${p.nome}”?`, message: 'Some do cronograma, da alocação e da capacity.', confirmText: 'Excluir', danger: true })) Store.set(s => { s.projetos = s.projetos.filter(x => x.id !== d.id); }); },
     'proj-mods': d => modalModulosProjeto(d.id),
     'proj-acomp': d => modalAcompProjeto(d.id),
+    'pj-sistema': d => Store.set(() => { const p = proj(d.id); p.sistema = p.sistema === d.v ? '' : d.v; }),
+    'bl-add': () => { Store.set(s => { s.blocos.push({ id: Store.uid('b'), nome: `Bloco ${s.blocos.length + 1}` }); }); focarUltimo('[data-act="bl-nome"]'); },
+    'bl-del': d => Store.set(s => { s.blocos = s.blocos.filter(b => b.id !== d.id); s.projetos.forEach(p => { if (p.bloco === d.id) p.bloco = ''; }); }),
+    'cr-pptx': async () => { try { await Apresentacao.downloadCronograma(S()); UI.toast('PowerPoint baixado'); } catch (e) { console.error(e); UI.toast('Não foi possível gerar o PowerPoint', 'error'); } },
     'cfg-antes': d => Store.set(s => { s.config.antesDoInicio = d.v; }),
     'cfg-cal': d => Store.set(s => { s.config.calendario = d.v; }),
     'cfg-minimo': d => Store.set(s => { s.config.minimoModulo = d.v; }),
@@ -847,7 +901,9 @@
     'excel': () => Exportar.excel().then(() => UI.toast('Excel gerado')).catch(e => UI.toast('Não foi possível gerar o Excel: ' + e.message, 'error')),
     'print': () => window.print(),
     'sx-apresentar': () => apresentar(),
-    'sx-pptx': async () => { try { await Apresentacao.download(S()); UI.toast('PowerPoint baixado'); } catch (e) { UI.toast('Não foi possível gerar o PowerPoint', 'error'); } },
+    'sx-deck': d => { deck = d.v; sessionStorage.setItem('cc:deck', deck); render(); },
+    'cr-slides': () => { deck = 'cronograma'; sessionStorage.setItem('cc:deck', deck); location.hash = '#/apresentacao'; },
+    'sx-pptx': async () => { try { await (deck === 'cronograma' ? Apresentacao.downloadCronograma(S()) : Apresentacao.download(S())); UI.toast('PowerPoint baixado'); } catch (e) { UI.toast('Não foi possível gerar o PowerPoint', 'error'); } },
     'importar-planilha': () => $('#file-xlsx').click(),
     'backup-exportar': backupExportar,
     'backup-importar': () => $('#file-json').click(),

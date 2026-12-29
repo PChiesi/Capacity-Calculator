@@ -187,6 +187,193 @@
 
   const slides = st => { const m = model(st); return [slide1(m), slide2(m), slide3(m)]; };
 
+  /* ================= Cronograma para a diretoria ================= */
+  const dd = d => (d == null ? '—' : Charts.fmtD(d));
+  const hex = c => String(c || '#006729').replace('#', '').slice(0, 6).toUpperCase();
+  function modelCron(state) {
+    const crs = state.projetos.map(p => Calc.cronograma(state, p));
+    const ok = crs.filter(c => c.inicio != null);
+    const ordem = new Map((state.blocos || []).map((b, i) => [b.id, i]));
+    const nomeBloco = p => { const b = (state.blocos || []).find(x => x.id === p.bloco); return b ? b.nome : ''; };
+    const idx = c => (ordem.has(c.projeto.bloco) ? ordem.get(c.projeto.bloco) : 1e6);
+    const lista = ok.map((c, i) => [c, i]).sort((a, b) => idx(a[0]) - idx(b[0]) || a[1] - b[1]).map(x => {
+      const c = x[0]; return { cr: c, pz: Calc.prazoProjetos(state, c), bloco: nomeBloco(c.projeto) };
+    });
+    const agrupa = lista.some(x => x.bloco);
+    const fora = lista.filter(x => x.pz && !x.pz.cabe).sort((a, b) => b.pz.diferenca - a.pz.diferenca);
+    const prod = lista.reduce((s, x) => s + (Number(x.cr.projeto.produtos) || 0), 0);
+    const comProd = lista.filter(x => x.cr.projeto.produtos !== '' && x.cr.projeto.produtos != null).length;
+    const sis = t => lista.filter(x => x.cr.projeto.sistema === t);
+    const ini = lista.length ? Math.min(...lista.map(x => Math.min(x.cr.inicio, x.pz ? x.pz.inicio : x.cr.inicio))) : null;
+    const fim = lista.length ? Math.max(...lista.map(x => Math.max(x.cr.fimUtil, x.cr.fimAcompanhamento || 0))) : null;
+    const blocos = [];
+    lista.forEach(x => { let b = blocos.find(y => y.nome === x.bloco); if (!b) blocos.push(b = { nome: x.bloco, itens: [] }); b.itens.push(x); });
+    const meses = Number(state.config.prazoMeses ?? 2);
+    return { lista, agrupa, fora, prod, comProd, core: sis('core'), cotador: sis('cotador'), ini, fim, blocos, meses, nTotal: state.projetos.length,
+      st: state, date: new Date().toLocaleDateString('pt-BR') };
+  }
+  const prazoDesc = m => `Prazo do time de projetos: ${plural(m.meses, 'mês', 'meses')} antes do fim de vigência${m.lista.some(x => x.pz && x.pz.proprio) ? ' (ou a data própria do projeto)' : ''}`;
+  function baseC(m, i, n, eyebrow, title) {
+    const S = [];
+    const R = (x, y, w, h, fill, o = {}) => S.push({ t: 'rect', x, y, w, h, fill, r: o.r || 0, line: o.line || null });
+    const T = (x, y, w, h, text, o = {}) => S.push({ t: 'text', x, y, w, h, paras: paras(text, o), align: o.align || 'l', valign: o.valign || 't' });
+    R(0, 0, W, 8, C.g7);
+    T(M, 30, 900, 18, eyebrow.toUpperCase(), { size: 12, bold: true, color: C.g6 });
+    T(M, 52, W - 2 * M, 72, title, { size: 28, bold: true, color: C.g9, valign: 'm' });
+    R(M, 132, 56, 4, C.r);
+    T(M + 72, 126, W - 2 * M - 72, 18, `${plural(m.lista.length, 'projeto', 'projetos')} no cronograma${m.ini != null ? ` · ${dd(m.ini)} a ${dd(m.fim)}` : ''} · ${prazoDesc(m)}`, { size: 13, color: C.muted, valign: 'm' });
+    R(M, 676, W - 2 * M, 1, C.line);
+    T(M, 684, 900, 16, `Capacity Calculator · Cronograma para a diretoria · ${m.date}`, { size: 10.5, color: C.muted });
+    T(W - M - 100, 684, 100, 16, `${i} / ${n}`, { size: 10.5, color: C.muted, align: 'r' });
+    return { S, R, T };
+  }
+  const SIS = { core: 'Só core', cotador: 'Core + cotador' };
+  const sisTxt = p => SIS[p.sistema] || '—';
+  const prodTxt = p => (p.produtos === '' || p.produtos == null ? '—' : String(p.produtos));
+  const situ = pz => (!pz ? ['—', C.muted] : pz.cabe ? [pz.diferenca < 0 ? `Cabe (sobram ${-pz.diferenca})` : 'Cabe no prazo', C.g7] : [`${pz.diferenca} dias a mais`, C.r]);
+
+  /* Resumo */
+  function cronResumo(m, i, n) {
+    const nf = m.fora.length, nOk = m.lista.filter(x => x.pz && x.pz.cabe).length;
+    const title = !m.lista.length ? 'Ainda não há projetos no cronograma'
+      : nf === 0 ? `Os ${plural(m.lista.length, 'projeto cabe', 'projetos cabem')} no prazo dado pelo time de projetos`.replace('Os 1 projeto', 'O projeto')
+      : `${nf} de ${plural(m.lista.length, 'projeto', 'projetos')} ${nf === 1 ? 'pede' : 'pedem'} mais tempo que o prazo do time de projetos`;
+    const { S, R, T } = baseC(m, i, n, 'Cronograma · resumo', title);
+    const cw = (W - 2 * M - 3 * 20) / 4, cy = 168;
+    const maior = m.fora[0];
+    card(R, T, M, cy, cw, 150, 'Projetos no cronograma', String(m.lista.length), m.nTotal > m.lista.length ? `de ${m.nTotal} cadastrados (${m.nTotal - m.lista.length} sem fim de vigência ou dias)` : (m.agrupa ? `em ${plural(m.blocos.length, 'bloco', 'blocos')}` : 'todos calculados'), C.g7);
+    card(R, T, M + (cw + 20), cy, cw, 150, 'Dentro do prazo', `${nOk}/${m.lista.length}`, nf ? `${plural(nf, 'projeto precisa', 'projetos precisam')} começar antes do prazo dado` : 'todos cabem na janela do time de projetos', nf ? C.r : C.g7);
+    card(R, T, M + 2 * (cw + 20), cy, cw, 150, 'Maior diferença', maior ? `+${maior.pz.diferenca}` : '0', maior ? `dias úteis em ${clip(maior.cr.projeto.nome, cw - 60, 12)}` : 'nenhum projeto passa do prazo', maior ? C.r : C.g7);
+    card(R, T, M + 3 * (cw + 20), cy, cw, 150, 'Produtos considerados', m.comProd ? String(m.prod) : '—', m.comProd ? `${plural(m.core.length, 'projeto', 'projetos')} só core · ${m.cotador.length} com cotador` : 'informe a quantidade de produtos no cronograma', C.azul);
+    // por bloco
+    const ty = cy + 180, cols = [['Bloco', 300, 'l'], ['Projetos', 110, 'c'], ['Produtos', 110, 'c'], ['Só core', 110, 'c'], ['Com cotador', 120, 'c'], ['Início', 130, 'c'], ['Fim de vigência', 140, 'c'], ['Dentro do prazo', 148, 'c']];
+    T(M, ty, 600, 22, m.agrupa ? 'Por bloco' : 'Visão geral', { size: 15, bold: true });
+    let x = M; R(M, ty + 30, W - 2 * M, 30, C.g9, { r: 6 });
+    cols.forEach(([t, w, a]) => { T(x + 12, ty + 30, w - 24, 30, t, { size: 11.5, bold: true, color: C.w, valign: 'm', align: a }); x += w; });
+    const blocos = m.agrupa ? m.blocos : [{ nome: 'Todos os projetos', itens: m.lista }];
+    const maxL = 7, mostrar = blocos.slice(0, maxL);
+    mostrar.forEach((b, k) => {
+      const y = ty + 64 + k * 34; if (k % 2 === 0) R(M, y, W - 2 * M, 34, C.g0);
+      const it = b.itens, okb = it.filter(z => z.pz && z.pz.cabe).length;
+      const vals = [b.nome || 'Sem bloco', String(it.length), it.some(z => z.cr.projeto.produtos !== '' && z.cr.projeto.produtos != null) ? String(it.reduce((s, z) => s + (Number(z.cr.projeto.produtos) || 0), 0)) : '—',
+        String(it.filter(z => z.cr.projeto.sistema === 'core').length), String(it.filter(z => z.cr.projeto.sistema === 'cotador').length),
+        dd(Math.min(...it.map(z => z.cr.inicio))), dd(Math.max(...it.map(z => z.cr.fimUtil))), `${okb}/${it.length}`];
+      let xx = M; cols.forEach(([, w, a], j) => { T(xx + 12, y, w - 24, 34, j === 0 ? clip(vals[j], w - 24, 13) : vals[j], { size: 13, bold: j === 0 || j === 7, valign: 'm', align: a, color: j === 7 && okb < it.length ? C.r : C.ink }); xx += w; });
+    });
+    if (blocos.length > maxL) T(M, ty + 64 + maxL * 34 + 6, 600, 16, `+ ${blocos.length - maxL} blocos no detalhe dos próximos slides`, { size: 11, color: C.muted });
+    return S;
+  }
+
+  /* Linha do tempo (uma página) */
+  function cronTimeline(m, itens, i, n, pag) {
+    const { S, R, T } = baseC(m, i, n, `Cronograma · linha do tempo${pag ? ` (${pag})` : ''}`, m.fora.length ? 'Planejado na ferramenta × prazo do time de projetos' : 'Linha do tempo dos projetos, dentro do prazo do time de projetos');
+    const x0 = M, cN = 220, cP = 64, cS = 112, cD = 76, L = x0 + cN + cP + cS + cD + 12, Rr = W - M - 8, top = 166, ROW = 34;
+    const span = Math.max(1, m.fim - m.ini + 1), X = d => L + (d - m.ini) / span * (Rr - L);
+    // eixo de meses
+    T(x0, top, cN, 22, 'Projeto', { size: 11, bold: true, color: C.muted, valign: 'm' });
+    T(x0 + cN, top, cP, 22, 'Produtos', { size: 11, bold: true, color: C.muted, valign: 'm', align: 'c' });
+    T(x0 + cN + cP, top, cS, 22, 'Sistema', { size: 11, bold: true, color: C.muted, valign: 'm', align: 'c' });
+    T(x0 + cN + cP + cS, top, cD, 22, '× prazo', { size: 11, bold: true, color: C.muted, valign: 'm', align: 'c' });
+    const d0 = new Date(m.ini * 86400000), meses = [];
+    for (let y = d0.getUTCFullYear(), mm = d0.getUTCMonth(); ; mm++) { const t = Math.round(Date.UTC(y, mm, 1) / 86400000); if (t > m.fim) break; meses.push({ t: Math.max(t, m.ini), lab: `${MESES[((mm % 12) + 12) % 12]}/${String(y + Math.floor(mm / 12)).slice(2)}`, m: ((mm % 12) + 12) % 12 }); }
+    const passo = meses.length > 30 ? 6 : meses.length > 15 ? 3 : 1;
+    const gridH = itens.length * ROW + 8;
+    meses.forEach((q, k) => { const x = X(q.t); R(x, top + 24, 1, gridH, C.line); if (k % passo === 0 && x < Rr - 30) T(x + 3, top + 4, 70, 16, q.lab, { size: 10, color: C.muted }); });
+    R(x0, top + 23, W - 2 * M, 1, C.gray);
+    itens.forEach((it, k) => {
+      const y = top + 28 + k * ROW;
+      if (it.grupo !== undefined) { R(x0, y + 2, W - 2 * M, ROW - 4, C.g1, { r: 4 }); T(x0 + 10, y + 2, 600, ROW - 4, `${(it.grupo || 'Sem bloco').toUpperCase()}  ·  ${plural(it.n, 'projeto', 'projetos')}`, { size: 12, bold: true, color: C.g7, valign: 'm' }); return; }
+      const { cr, pz } = it, p = cr.projeto;
+      T(x0, y, cN - 10, ROW, clip(p.nome, cN - 10, 13), { size: 13, bold: true, valign: 'm' });
+      T(x0 + cN, y, cP, ROW, prodTxt(p), { size: 13, valign: 'm', align: 'c' });
+      T(x0 + cN + cP, y, cS, ROW, sisTxt(p), { size: 11.5, valign: 'm', align: 'c', color: p.sistema === 'cotador' ? C.azul : C.ink, bold: p.sistema === 'cotador' });
+      if (pz) { const a = X(pz.inicio), b = X(cr.fimUtil + 1), cor = pz.cabe ? C.azul : C.r; R(a, y + 4, Math.max(2, b - a), 3, cor); R(a, y + 4, 2, 7, cor); R(b - 2, y + 4, 2, 7, cor); }
+      cr.linhas.forEach(l => { if (l.inicio == null || l.diasUteis <= 0) return; const a = X(l.inicio), b = X(l.fim + 1); R(a, y + 11, Math.max(1.5, b - a - 0.5), ROW - 18, hex(Charts.corModulo(m.st, l.modulo.id))); });
+      cr.acompanhamento.forEach(a => { if (a.inicio == null || !a.diasUteis) return; const xa = X(a.inicio), xb = X(a.fim + 1); R(xa, y + 15, Math.max(1.5, xb - xa - 0.5), ROW - 26, hex(Charts.corFase(m.st, a.fase.id))); });
+      const xf = X(cr.fimUtil + 1); R(xf - 1, y + 7, 3, ROW - 10, C.g9);
+      T(x0 + cN + cP + cS, y, cD, ROW, !pz ? '—' : pz.cabe ? 'cabe' : `+${pz.diferenca} dias`, { size: 11.5, bold: true, color: !pz ? C.muted : pz.cabe ? C.g7 : C.r, align: 'c', valign: 'm' });
+    });
+    const ly = top + 28 + itens.length * ROW + 14;
+    if (ly < 650) {
+      const leg = [[C.azul, 'Prazo do time (cabe)'], [C.r, 'Prazo do time (não cabe)'], [C.g9, 'Fim de vigência']];
+      const mods = [...new Map(itens.filter(x => x.cr).flatMap(x => x.cr.linhas.map(l => [l.modulo.id, l.modulo]))).values()].slice(0, 6);
+      let lx = x0; leg.concat(mods.map(md => [hex(Charts.corModulo(m.st, md.id)), md.nome])).forEach(([c, t]) => { const w = Math.min(220, 26 + t.length * 6.6); if (lx + w > W - M) return; R(lx, ly + 4, 12, 8, c, { r: 2 }); T(lx + 17, ly, w - 20, 16, t, { size: 10.5, color: C.muted }); lx += w + 8; });
+      if (itens.some(x => x.cr && x.cr.acompanhamento.length)) T(x0, ly + 20, 700, 14, 'Barra fina depois do fim de vigência = acompanhamento depois da entrega.', { size: 10.5, color: C.muted });
+    }
+    return S;
+  }
+
+  /* Tabela comparativa (uma página) */
+  function cronTabela(m, itens, i, n, pag) {
+    const { S, R, T } = baseC(m, i, n, `Cronograma · comparativo${pag ? ` (${pag})` : ''}`, 'Tempo planejado na ferramenta × prazo dado pelo time de projetos');
+    const cols = [['Projeto', 232, 'l'], ['Bloco', 140, 'l'], ['Produtos', 82, 'c'], ['Sistema', 120, 'c'], ['Dias planejados', 98, 'c'], ['Início planejado', 104, 'c'], ['Início do prazo', 104, 'c'], ['Dias do prazo', 84, 'c'], ['Situação', 204, 'c']];
+    const ty = 168; let x = M;
+    R(M, ty, W - 2 * M, 34, C.g9, { r: 6 });
+    cols.forEach(([t, w, a]) => { T(x + 8, ty, w - 16, 34, t, { size: 11, bold: true, color: C.w, valign: 'm', align: a }); x += w; });
+    itens.forEach((it, k) => {
+      const y = ty + 38 + k * 34; if (k % 2 === 0) R(M, y, W - 2 * M, 34, C.g0);
+      const { cr, pz } = it, p = cr.projeto, [st, cor] = situ(pz);
+      const vals = [clip(p.nome, 216, 13), clip(it.bloco || '—', 124, 12), prodTxt(p), sisTxt(p), String(cr.diasCronograma), dd(cr.inicio), pz ? dd(pz.inicio) + (pz.proprio ? '*' : '') : '—', pz ? String(pz.dias) : '—', st];
+      let xx = M; cols.forEach(([, w, a], j) => { T(xx + 8, y, w - 16, 34, vals[j], { size: j === 1 || j === 3 ? 12 : 13, bold: j === 0 || j === 8, valign: 'm', align: a, color: j === 8 ? cor : j === 5 && pz && !pz.cabe ? C.r : C.ink }); xx += w; });
+    });
+    if (m.lista.some(x => x.pz && x.pz.proprio)) T(M, ty + 38 + itens.length * 34 + 8, 700, 14, '* data de início própria do projeto, informada no cronograma.', { size: 10.5, color: C.muted });
+    return S;
+  }
+
+  /* Pontos de atenção */
+  function cronAtencao(m, i, n) {
+    const nf = m.fora.length;
+    const { S, R, T } = baseC(m, i, n, 'Cronograma · pontos de atenção', nf ? `${plural(nf, 'projeto precisa', 'projetos precisam')} de mais prazo ou de reforço na equipe` : 'Todos os projetos cabem no prazo: próximos passos');
+    const lw = 700, top = 168;
+    R(M, top, lw, 488, C.w, { r: 10, line: C.line });
+    T(M + 24, top + 16, lw - 48, 20, nf ? 'Projetos que passam do prazo do time de projetos' : 'Folga de cada projeto no prazo', { size: 15, bold: true });
+    const lst = (nf ? m.fora : m.lista.slice().sort((a, b) => (a.pz ? a.pz.diferenca : 0) - (b.pz ? b.pz.diferenca : 0)).reverse()).slice(0, 9);
+    const vmax = Math.max(1, ...lst.map(x => Math.abs(x.pz ? x.pz.diferenca : 0)));
+    lst.forEach((x, k) => {
+      const y = top + 52 + k * 46, d = x.pz ? x.pz.diferenca : 0, bx = M + 24 + 330, bw = lw - 24 - 110 - (bx - M);
+      T(M + 24, y, 320, 16, clip(x.cr.projeto.nome, 320, 13), { size: 13, bold: true });
+      T(M + 24, y + 19, 320, 14, `${x.cr.diasCronograma} dias planejados · prazo de ${x.pz ? x.pz.dias : '—'} dias${x.cr.projeto.sistema ? ' · ' + sisTxt(x.cr.projeto) : ''}`, { size: 10.5, color: C.muted });
+      R(bx, y + 10, bw, 12, C.g1, { r: 6 }); R(bx, y + 10, Math.max(6, bw * Math.abs(d) / vmax), 12, d > 0 ? C.r : C.g7, { r: 6 });
+      T(M + lw - 24 - 100, y + 5, 100, 22, d > 0 ? `+${d} dias` : d < 0 ? `sobram ${-d}` : 'no limite', { size: 14, bold: true, color: d > 0 ? C.r : C.g7, align: 'r' });
+    });
+    if ((nf ? m.fora : m.lista).length > 9) T(M + 24, top + 52 + 9 * 46, lw - 48, 14, `+ ${(nf ? m.fora : m.lista).length - 9} projetos na tabela comparativa`, { size: 11, color: C.muted });
+    const rx = M + lw + 24, rw = W - M - rx;
+    R(rx, top, rw, 488, C.g9, { r: 10 });
+    T(rx + 28, top + 22, rw - 56, 20, 'O QUE ISSO SIGNIFICA', { size: 12, bold: true, color: C.lima });
+    const tot = m.fora.reduce((s, x) => s + x.pz.diferenca, 0);
+    const pontos = nf ? [
+      [`${plural(tot, 'dia útil', 'dias úteis')} a mais, somando os projetos fora do prazo.`],
+      [`O fim de vigência não muda: para caber, o trabalho começa antes do início dado pelo time de projetos.`],
+      ['Caminhos: antecipar o início, negociar a janela com o time de projetos ou reforçar a equipe nos meses de sobreposição.'],
+      [m.comProd ? `${m.prod} produtos considerados, ${m.cotador.length} ${m.cotador.length === 1 ? 'projeto tem' : 'projetos têm'} cotador além do core.` : 'Informe a quantidade de produtos para dimensionar o esforço por produto.'],
+    ] : [
+      ['Todos os projetos cabem na janela dada pelo time de projetos.'],
+      ['A folga de cada projeto aparece ao lado: quanto menor, maior o risco de atraso.'],
+      [m.comProd ? `${m.prod} produtos considerados, ${m.cotador.length} ${m.cotador.length === 1 ? 'projeto tem' : 'projetos têm'} cotador além do core.` : 'Informe a quantidade de produtos para dimensionar o esforço por produto.'],
+    ];
+    pontos.forEach(([t], k) => { const y = top + 60 + k * 100; R(rx + 28, y + 4, 10, 10, C.lima, { r: 5 }); T(rx + 50, y, rw - 78, 90, t, { size: 15, color: C.w }); });
+    return S;
+  }
+
+  function slidesCronograma(st) {
+    const m = modelCron(st);
+    const linhasTL = [];
+    let g;
+    m.lista.forEach(x => { if (m.agrupa && x.bloco !== g) { g = x.bloco; linhasTL.push({ grupo: g, n: m.lista.filter(y => y.bloco === g).length }); } linhasTL.push(x); });
+    const POR = 12, pagTL = [];
+    for (let k = 0; k < linhasTL.length; k += POR) { let pg = linhasTL.slice(k, k + POR); if (pg[pg.length - 1].grupo !== undefined && k + POR < linhasTL.length) { pg = pg.slice(0, -1); k--; } pagTL.push(pg); }
+    const POR2 = 12, pagTab = [];
+    for (let k = 0; k < m.lista.length; k += POR2) pagTab.push(m.lista.slice(k, k + POR2));
+    const n = 1 + (m.lista.length ? pagTL.length + pagTab.length + 1 : 0);
+    const out = [cronResumo(m, 1, n)];
+    if (!m.lista.length) return out;
+    let i = 2;
+    pagTL.forEach((pg, k) => out.push(cronTimeline(m, pg, i++, n, pagTL.length > 1 ? `${k + 1} de ${pagTL.length}` : '')));
+    pagTab.forEach((pg, k) => out.push(cronTabela(m, pg, i++, n, pagTab.length > 1 ? `${k + 1} de ${pagTab.length}` : '')));
+    out.push(cronAtencao(m, i++, n));
+    return out;
+  }
+
   /* ----- HTML ----- */
   const escH = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   function shapeHTML(s) {
@@ -221,7 +408,7 @@
 
   const THEME = `${HEAD}<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Capacity Calculator"><a:themeElements>`
     + `<a:clrScheme name="Capacity Calculator"><a:dk1><a:srgbClr val="${C.ink}"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="${C.g9}"/></a:dk2><a:lt2><a:srgbClr val="${C.g0}"/></a:lt2>`
-    + `<a:accent1><a:srgbClr val="${C.g9}"/></a:accent1><a:accent2><a:srgbClr val="${C.g6}"/></a:accent2><a:accent3><a:srgbClr val="${C.r}"/></a:accent3><a:accent4><a:srgbClr val="${C.gray}"/></a:accent4><a:accent5><a:srgbClr val="${C.g7}"/></a:accent5><a:accent6><a:srgbClr val="${C.redLight}"/></a:accent6>`
+    + `<a:accent1><a:srgbClr val="${C.g9}"/></a:accent1><a:accent2><a:srgbClr val="${C.g6}"/></a:accent2><a:accent3><a:srgbClr val="${C.r}"/></a:accent3><a:accent4><a:srgbClr val="${C.gray}"/></a:accent4><a:accent5><a:srgbClr val="${C.g7}"/></a:accent5><a:accent6><a:srgbClr val="${C.r1}"/></a:accent6>`
     + `<a:hlink><a:srgbClr val="${C.g6}"/></a:hlink><a:folHlink><a:srgbClr val="${C.g9}"/></a:folHlink></a:clrScheme>`
     + '<a:fontScheme name="Arial"><a:majorFont><a:latin typeface="Arial"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Arial"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme>'
     + '<a:fmtScheme name="Office"><a:fillStyleLst>' + '<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>'.repeat(3) + '</a:fillStyleLst>'
@@ -279,5 +466,10 @@
     const data = await pptxOf(slides(st), 'Capacity: necessidade de pessoas');
     UI.download(`capacity-apresentacao-${new Date().toISOString().slice(0, 10)}.pptx`, data, MIME);
   }
-  window.Apresentacao = { model, slides, html, download, pptxFiles, W, H };
+  async function downloadCronograma(st) {
+    const data = await pptxOf(slidesCronograma(st), 'Cronograma para a diretoria');
+    UI.download(`capacity-cronograma-diretoria-${new Date().toISOString().slice(0, 10)}.pptx`, data, MIME);
+  }
+  const htmlCronograma = st => htmlOf(slidesCronograma(st));
+  window.Apresentacao = { model, slides, html, download, pptxFiles, pptxOf, slidesCronograma, htmlCronograma, downloadCronograma, W, H };
 })();

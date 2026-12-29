@@ -264,6 +264,25 @@ const f27 = Calc.feriadosSP(2027).map(f => f.data);
   igual('período fixo: 24 meses e avisa o que ficou depois', Calc.capacity(st).meses.length + '/' + (Calc.capacity(st).fora.depois > 0), '24/true');
 }
 
+{
+  // Prazo do time de projetos: 2 meses antes do fim de vigência (31/03 → 31/01, dia útil 01/02)
+  const st = estado({ projetos: [{ id: 'p', nome: 'P', dias: 30, fim: '2027-03-31', modulos: {} }] });
+  const cr = Calc.cronograma(st, st.projetos[0]);
+  let pz = Calc.prazoProjetos(st, cr);
+  igual('prazo: começa no 1º dia útil a partir de 31/01/2027 (01/02)', iso(pz.inicio), '2027-02-01');
+  igual('prazo: 43 dias úteis até 31/03', pz.dias, 43);
+  igual('prazo: 30 dias planejados cabem', pz.cabe, true);
+  st.projetos[0].dias = 60;
+  pz = Calc.prazoProjetos(st, Calc.cronograma(st, st.projetos[0]));
+  igual('prazo: 60 dias planejados pedem 17 a mais', pz.diferenca, 17);
+  igual('prazo: o planejado começa 17 dias úteis antes', pz.antecedencia, 17);
+  st.config.prazoMeses = 3;
+  igual('prazo: com 3 meses começa em 31/12/2026', iso(Calc.prazoProjetos(st, Calc.cronograma(st, st.projetos[0])).inicio), '2026-12-31');
+  st.projetos[0].prazoInicio = '2027-03-01';
+  igual('prazo: data do próprio projeto', Calc.prazoProjetos(st, Calc.cronograma(st, st.projetos[0])).dias, 23);
+  igual('menos 1 mês de 31/03 = 28/02', iso(Calc.menosMeses(d('2027-03-31'), 1)), '2027-02-28');
+}
+
 /* 5) Exemplo: a soma da capacity fecha com o esforço de todas as linhas */
 {
   const st = clone(EXEMPLO); st.feriados = fer([2026, 2027, 2028]); st.config.meses = 17; st.config.mesInicio = '2026-12';

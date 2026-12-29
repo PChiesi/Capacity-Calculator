@@ -33,6 +33,7 @@
     cargaDiaria: 7.75,            // horas de um dia de trabalho (7:45): converte as horas das demandas em pessoas
     mesInicio: '',
     meses: 25,                    // usado só com periodo 'fixo'
+    prazoMeses: 2,                // prazo do time de projetos: meses antes do fim de vigência
     periodo: 'auto',              // 'auto' (até o último mês com trabalho) | 'fixo' (quantidade de meses)
     fteAtualPadrao: 4,
   };
@@ -42,7 +43,7 @@
     return {
       versao: 3,
       config: Object.assign({}, CONFIG_PADRAO, { mesInicio: `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}` }),
-      modulos: [], acompanhamento: [], projetos: [], demandas: [], feriados: [], nomesFeriados: {}, fteAtual: {},
+      modulos: [], acompanhamento: [], blocos: [], projetos: [], demandas: [], feriados: [], nomesFeriados: {}, fteAtual: {},
     };
   }
 
@@ -60,7 +61,9 @@
       id: p.id || uid('p'), nome: p.nome || `Projeto ${i + 1}`, dias: p.dias === '' || p.dias == null ? '' : Number(p.dias),
       fim: p.fim || '', cor: p.cor || CORES[i % CORES.length],
       modulos: p.modulos || {}, acomp: p.acomp || {},
+      bloco: p.bloco || '', produtos: p.produtos === '' || p.produtos == null ? '' : Number(p.produtos), sistema: p.sistema === 'cotador' || p.sistema === 'core' ? p.sistema : '', prazoInicio: p.prazoInicio || '',
     }));
+    s.blocos = (s.blocos || []).map(b => ({ id: b.id || uid('b'), nome: b.nome || 'Bloco' }));
     s.acompanhamento = (s.acompanhamento || []).map(f => ({ id: f.id || uid('a'), nome: f.nome || 'Acompanhamento', dias: f.dias === '' || f.dias == null ? '' : Number(f.dias), dedicacao: f.dedicacao == null || f.dedicacao === '' ? 0.5 : Number(f.dedicacao), ativo: f.ativo !== false, modo: f.modo === 'data' ? 'data' : 'dias', ate: f.ate || '' }));
     s.demandas = (s.demandas || []).map(d => Object.assign({ id: d.id || uid('d'), nome: '', jornada: '', inicio: '', fim: '', horas: s.config.cargaDiaria, reap: 0 }, d));
     s.feriados = [...new Set((s.feriados || []).filter(Boolean))].sort();

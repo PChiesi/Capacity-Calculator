@@ -27,12 +27,25 @@
   };
   const TRI = m => `T${Math.floor(m / 3) + 1}`;
 
+  const SISTEMA = { core: 'Só core', cotador: 'Core + cotador' };
+  /** "3 produtos · Core + cotador" (só o que estiver preenchido) */
+  function infoProdutos(p) {
+    const n = p.produtos === '' || p.produtos == null ? null : Number(p.produtos);
+    return [n != null ? `${n} ${n === 1 ? 'produto' : 'produtos'}` : '', SISTEMA[p.sistema] || ''].filter(Boolean).join(' · ');
+  }
+  const clipTxt = (t, n) => (String(t).length > n ? String(t).slice(0, n - 1) + '…' : String(t));
   /** Nomes à esquerda fixos; o desenho rola na horizontal quando a escala não cabe */
-  function gantt(state, crs, { hoje = Calc.toDay(new Date().toISOString()), escala = 'meses', recuperacao = null } = {}) {
+  function gantt(state, crs, { hoje = Calc.toDay(new Date().toISOString()), escala = 'meses', recuperacao = null, prazo = null, grupoDe = null } = {}) {
     const rows = crs.filter(c => c.inicio != null);
     // uma linha por projeto e, embaixo do projeto atrasado, a linha da recuperação
     const recDe = cr => recuperacao && recuperacao.get(cr.projeto.id);
-    const itens = rows.flatMap(cr => (recDe(cr) ? [{ cr }, { cr, rec: recDe(cr) }] : [{ cr }]));
+    let gAnt;
+    const itens = rows.flatMap(cr => {
+      const out = [];
+      if (grupoDe) { const g = grupoDe(cr); if (g !== gAnt) { out.push({ grupo: g, n: rows.filter(x => grupoDe(x) === g).length }); gAnt = g; } }
+      out.push({ cr }); if (recDe(cr)) out.push({ cr, rec: recDe(cr) });
+      return out;
+    });
     if (!rows.length) return '';
     const E = ESCALAS[escala] || ESCALAS.meses;
     let min = Math.min(...rows.map(r => r.inicio)), max = Math.max(...rows.map(r => r.fimAcompanhamento != null ? r.fimAcompanhamento : r.fimUtil));
@@ -82,8 +95,13 @@
     let lbl = '';
     const usadas = new Set();
     const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
-    itens.forEach(({ cr, rec }, i) => {
+    itens.forEach(({ cr, rec, grupo, n }, i) => {
       const y = TOP + i * ROW;
+      if (grupo !== undefined) {
+        lbl += `<rect x="0" y="${y + 3}" width="${LBL}" height="${ROW - 6}" class="g-grp-bg"/><text x="12" y="${y + ROW / 2 + 4}" class="g-grp">${esc(clipTxt(grupo || 'Sem bloco', 26))} <tspan class="g-grp-n">· ${n}</tspan></text>`;
+        p += `<rect x="0" y="${y + 3}" width="${PLOT}" height="${ROW - 6}" class="g-grp-bg"/>`;
+        return;
+      }
       if (rec) {
         // tempo perdido (antes do planejamento) e a recuperação até o fim de vigência, numa linha separada
         lbl += `<text x="${LBL - 12}" y="${y + ROW / 2 + 4}" text-anchor="end" class="g-label g-rec-l">↳ Recuperação</text>`;
@@ -104,7 +122,10 @@
         p += `<line x1="${xb}" x2="${xb}" y1="${y - ROW + 4}" y2="${y + ROW - 4}" class="g-plan"/>`;
         return;
       }
-      lbl += `<text x="${LBL - 12}" y="${y + ROW / 2 + 4}" text-anchor="end" class="g-label">${esc(cr.projeto.nome.length > 30 ? cr.projeto.nome.slice(0, 29) + '…' : cr.projeto.nome)}</text>`;
+      const sub = infoProdutos(cr.projeto);
+      lbl += sub
+        ? `<text x="${LBL - 12}" y="${y + ROW / 2 - 2}" text-anchor="end" class="g-label">${esc(clipTxt(cr.projeto.nome, 30))}</text><text x="${LBL - 12}" y="${y + ROW / 2 + 11}" text-anchor="end" class="g-sub">${esc(sub)}</text>`
+        : `<text x="${LBL - 12}" y="${y + ROW / 2 + 4}" text-anchor="end" class="g-label">${esc(clipTxt(cr.projeto.nome, 30))}</text>`;
       p += `<line x1="0" x2="${PLOT}" y1="${y + ROW}" y2="${y + ROW}" class="g-row"/>`;
       cr.linhas.forEach(l => {
         if (l.inicio == null) return;
@@ -127,6 +148,13 @@
       });
       const rc = recDe(cr);
       if (rc) p += `<rect x="${x(rc.inicioCronograma)}" y="${y + 5}" width="${Math.max(0, x(rc.ini) - x(rc.inicioCronograma))}" height="${ROW - 10}" class="g-mask" pointer-events="none"/>`;
+      const pz = prazo && prazo.get(cr.projeto.id);
+      if (pz) {
+        // prazo do time de projetos: colchete em cima da linha, do início dado até o fim de vigência
+        const a = x(pz.inicio), b = x(cr.fimUtil + 1), cls = pz.cabe ? 'g-prazo ok' : 'g-prazo';
+        const tipP = `${cr.projeto.nome}: prazo do time de projetos ${fmtD(pz.inicio)} a ${fmtD(cr.fimUtil)} (${pz.dias} dias úteis${pz.proprio ? '' : `, ${pz.meses} ${pz.meses === 1 ? 'mês' : 'meses'} antes do fim de vigência`}). Planejado: ${cr.diasCronograma} dias úteis${pz.cabe ? ', cabe no prazo' : `, ${pz.diferenca} a mais (começa ${pz.antecedencia} dias úteis antes)`}.`;
+        p += `<path d="M${a} ${y + 7} V${y + 3} H${b} V${y + 7}" class="${cls}" data-tip="${esc(tipP)}"/>`;
+      }
       const xf = x(cr.fimUtil + 1);
       p += `<path d="M${xf} ${y + 4} l5 5 -5 5 -5 -5z" class="g-ms" data-tip="${esc(`Fim de vigência de ${cr.projeto.nome}: ${fmtD(cr.fimVigencia)}${cr.fimVigencia !== cr.fimUtil ? ` (último dia útil: ${fmtD(cr.fimUtil)})` : ''}`)}"/>`;
     });
@@ -210,5 +238,5 @@
     return fs.length ? `<div class="legend"><b class="lg-t">Acompanhamento depois da entrega:</b>${fs.map(f => `<span><i class="lg-acomp" style="--c:${corFase(state, f.id)}"></i>${esc(f.nome)}</span>`).join('')}</div>` : '';
   }
 
-  window.Charts = { ESCALAS, gantt, legendaFases, corFase, capacity, barrasModulos, legendaModulos, corModulo, mesCurto, fmtD, num, PALETA };
+  window.Charts = { ESCALAS, SISTEMA, infoProdutos, gantt, legendaFases, corFase, capacity, barrasModulos, legendaModulos, corModulo, mesCurto, fmtD, num, PALETA };
 })();
