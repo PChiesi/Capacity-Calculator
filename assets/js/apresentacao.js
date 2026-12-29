@@ -323,7 +323,8 @@
         T(x0 + 6, y + 1, L - x0 - 14, ROW - 2, clip(txt, L - x0 - 14, fs * 1.15), { size: fs * 0.95, bold: true, color: C.g7, valign: 'm', nowrap: true });
         if (it.reap) { const tt = it.reap === 'sim' ? 'Com reaproveitamento' : 'Sem reaproveitamento', ts = Math.max(7, fs * 0.85), tw = Math.round(tt.length * ts * 0.62 + 18), hh = Math.max(9, ROW - 6);
           R(L + 6, y + (ROW - hh) / 2, tw, hh, it.reap === 'sim' ? C.g7 : C.amber, { r: Math.min(7, hh / 2) });
-          T(L + 6, y + (ROW - hh) / 2, tw, hh, tt, { size: ts, bold: true, color: C.w, align: 'c', valign: 'm', nowrap: true }); }
+          // caixa de texto mais alta que a pílula e um pouco acima do centro: no PowerPoint a linha do Arial fica baixa
+          T(L + 6, y + ROW / 2 - hh / 2 - 6 - ts * 0.14, tw, hh + 12, tt, { size: ts, bold: true, color: C.w, align: 'c', valign: 'm', nowrap: true }); }
         return;
       }
       const { cr, pz } = it, p = cr.projeto;

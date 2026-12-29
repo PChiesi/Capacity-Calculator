@@ -2119,7 +2119,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         lbl += `<rect x="0" y="${y + 3}" width="${LBL}" height="${ROW - 6}" class="g-grp-bg"/><text x="12" y="${y + ROW / 2 + 4}" class="g-grp">${esc(clipTxt(grupo || 'Sem bloco', 24))} <tspan class="g-grp-n">· ${n}</tspan></text>`;
         const tg = tagGrupo && tagGrupo(grupo);
         p += `<rect x="0" y="${y + 3}" width="${PLOT}" height="${ROW - 6}" class="g-grp-bg"/>`;
-        if (tg) p += `<rect x="8" y="${y + 7}" width="${tg.t.length * 6.4 + 18}" height="${ROW - 14}" rx="${(ROW - 14) / 2}" class="g-tag-bg ${tg.cls}"/><text x="${17}" y="${y + ROW / 2 + 4}" class="g-tag">${esc(tg.t)}</text>`;
+        if (tg) p += `<rect x="8" y="${y + 7}" width="${tg.t.length * 6.4 + 18}" height="${ROW - 14}" rx="${(ROW - 14) / 2}" class="g-tag-bg ${tg.cls}"/><text x="${17}" y="${y + ROW / 2}" dominant-baseline="central" class="g-tag">${esc(tg.t)}</text>`;
         return;
       }
       if (rec) {
@@ -3149,7 +3149,8 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
         T(x0 + 6, y + 1, L - x0 - 14, ROW - 2, clip(txt, L - x0 - 14, fs * 1.15), { size: fs * 0.95, bold: true, color: C.g7, valign: 'm', nowrap: true });
         if (it.reap) { const tt = it.reap === 'sim' ? 'Com reaproveitamento' : 'Sem reaproveitamento', ts = Math.max(7, fs * 0.85), tw = Math.round(tt.length * ts * 0.62 + 18), hh = Math.max(9, ROW - 6);
           R(L + 6, y + (ROW - hh) / 2, tw, hh, it.reap === 'sim' ? C.g7 : C.amber, { r: Math.min(7, hh / 2) });
-          T(L + 6, y + (ROW - hh) / 2, tw, hh, tt, { size: ts, bold: true, color: C.w, align: 'c', valign: 'm', nowrap: true }); }
+          // caixa de texto mais alta que a pílula e um pouco acima do centro: no PowerPoint a linha do Arial fica baixa
+          T(L + 6, y + ROW / 2 - hh / 2 - 6 - ts * 0.14, tw, hh + 12, tt, { size: ts, bold: true, color: C.w, align: 'c', valign: 'm', nowrap: true }); }
         return;
       }
       const { cr, pz } = it, p = cr.projeto;
@@ -3538,6 +3539,9 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
+    { versao: '1.12.7', data: '2026-12-29', titulo: 'Texto da tag centralizado', itens: [
+      { tipo: 'correcao', secao: 'cronograma', texto: 'O texto da tag de reaproveitamento ficava colado na borda de baixo da forma no PowerPoint; agora fica centralizado (na tela também).' },
+    ] },
     { versao: '1.12.6', data: '2026-12-29', titulo: 'Tag de reaproveitamento ajustada', itens: [
       { tipo: 'correcao', secao: 'cronograma', texto: 'A tag de reaproveitamento ficava por cima do nome do bloco. Agora ela fica numa posição fixa: no começo da linha do tempo, tanto na tela quanto no PowerPoint, e o texto não quebra.' },
       { tipo: 'correcao', secao: 'cronograma', texto: 'O quadro "Para a diretoria" cabe na tela: a escolha de reaproveitamento mostra o texto inteiro e a tabela não passa da borda.' },

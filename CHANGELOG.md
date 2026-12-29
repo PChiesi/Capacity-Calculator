@@ -4,6 +4,10 @@ Tudo o que mudou no Capacity Calculator, versão por versão (do mais recente pa
 O mesmo conteúdo aparece na ferramenta em **Manual › Histórico de alterações** (`#/manual/historico`).
 Gerado por `node tools/gerar-changelog.js` a partir de `assets/js/manual.js` — edite lá, não aqui.
 
+## v1.12.7 — 29/12/2026 · Texto da tag centralizado
+
+- **Correção:** O texto da tag de reaproveitamento ficava colado na borda de baixo da forma no PowerPoint; agora fica centralizado (na tela também). _(Manual: Passo 3 · Cronograma)_
+
 ## v1.12.6 — 29/12/2026 · Tag de reaproveitamento ajustada
 
 - **Correção:** A tag de reaproveitamento ficava por cima do nome do bloco. Agora ela fica numa posição fixa: no começo da linha do tempo, tanto na tela quanto no PowerPoint, e o texto não quebra. _(Manual: Passo 3 · Cronograma)_

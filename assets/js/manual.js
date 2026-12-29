@@ -186,6 +186,9 @@
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
+    { versao: '1.12.7', data: '2026-12-29', titulo: 'Texto da tag centralizado', itens: [
+      { tipo: 'correcao', secao: 'cronograma', texto: 'O texto da tag de reaproveitamento ficava colado na borda de baixo da forma no PowerPoint; agora fica centralizado (na tela também).' },
+    ] },
     { versao: '1.12.6', data: '2026-12-29', titulo: 'Tag de reaproveitamento ajustada', itens: [
       { tipo: 'correcao', secao: 'cronograma', texto: 'A tag de reaproveitamento ficava por cima do nome do bloco. Agora ela fica numa posição fixa: no começo da linha do tempo, tanto na tela quanto no PowerPoint, e o texto não quebra.' },
       { tipo: 'correcao', secao: 'cronograma', texto: 'O quadro "Para a diretoria" cabe na tela: a escolha de reaproveitamento mostra o texto inteiro e a tabela não passa da borda.' },
