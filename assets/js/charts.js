@@ -99,8 +99,10 @@
     itens.forEach(({ cr, rec, grupo, n }, i) => {
       const y = TOP + i * ROW;
       if (grupo !== undefined) {
-        lbl += `<rect x="0" y="${y + 3}" width="${LBL}" height="${ROW - 6}" class="g-grp-bg"/><text x="12" y="${y + ROW / 2 + 4}" class="g-grp">${esc(clipTxt(grupo || 'Sem bloco', tagGrupo && tagGrupo(grupo) ? 16 : 26))} <tspan class="g-grp-n">· ${n}</tspan></text>${tagGrupo && tagGrupo(grupo) ? `<text x="${LBL - 10}" y="${y + ROW / 2 + 4}" text-anchor="end" class="g-tag ${tagGrupo(grupo).cls}">${esc(tagGrupo(grupo).t)}</text>` : ''}`;
+        lbl += `<rect x="0" y="${y + 3}" width="${LBL}" height="${ROW - 6}" class="g-grp-bg"/><text x="12" y="${y + ROW / 2 + 4}" class="g-grp">${esc(clipTxt(grupo || 'Sem bloco', 24))} <tspan class="g-grp-n">· ${n}</tspan></text>`;
+        const tg = tagGrupo && tagGrupo(grupo);
         p += `<rect x="0" y="${y + 3}" width="${PLOT}" height="${ROW - 6}" class="g-grp-bg"/>`;
+        if (tg) p += `<rect x="8" y="${y + 7}" width="${tg.t.length * 6.4 + 18}" height="${ROW - 14}" rx="${(ROW - 14) / 2}" class="g-tag-bg ${tg.cls}"/><text x="${17}" y="${y + ROW / 2 + 4}" class="g-tag">${esc(tg.t)}</text>`;
         return;
       }
       if (rec) {

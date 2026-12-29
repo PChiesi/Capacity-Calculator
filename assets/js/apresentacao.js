@@ -217,7 +217,7 @@
   function baseC(m, i, n, eyebrow, title) {
     const S = [];
     const R = (x, y, w, h, fill, o = {}) => S.push({ t: 'rect', x, y, w, h, fill, r: o.r || 0, line: o.line || null });
-    const T = (x, y, w, h, text, o = {}) => S.push({ t: 'text', x, y, w, h, paras: paras(text, o), align: o.align || 'l', valign: o.valign || 't' });
+    const T = (x, y, w, h, text, o = {}) => S.push({ t: 'text', x, y, w, h, paras: paras(text, o), align: o.align || 'l', valign: o.valign || 't', nowrap: !!o.nowrap });
     R(0, 0, W, 8, C.g7);
     T(M, 30, 900, 18, eyebrow.toUpperCase(), { size: 12, bold: true, color: C.g6 });
     T(M, 52, W - 2 * M, 72, title, { size: 28, bold: true, color: C.g9, valign: 'm' });
@@ -317,11 +317,13 @@
     itens.forEach((it, k) => {
       const y = baseY + k * ROW;
       if (it.grupo !== undefined) {
-        // faixa do bloco atravessa a linha do tempo (a linha do bloco não tem barras), com a tag de reaproveitamento logo depois do nome
+        // faixa do bloco atravessa a linha do tempo (a linha do bloco não tem barras); nome nas colunas da esquerda, tag no começo da linha do tempo
         R(x0, y + 1, Rr - x0, ROW - 2, C.g1, { r: 3 });
-        const txt = `${(it.grupo || 'Sem bloco').toUpperCase()}  ·  ${plural(it.n, 'projeto', 'projetos')}${it.cont ? ' (continuação)' : ''}`, tw0 = txt.length * fs * 0.62 + 8;
-        T(x0 + 6, y + 1, tw0, ROW - 2, txt, { size: fs * 0.95, bold: true, color: C.g7, valign: 'm' });
-        if (it.reap) { const tt = it.reap === 'sim' ? 'Com reaproveitamento' : 'Sem reaproveitamento', tw = tt.length * fs * 0.56 + 14, hh = Math.max(8, ROW - 8); R(x0 + 6 + tw0 + 6, y + (ROW - hh) / 2, tw, hh, it.reap === 'sim' ? C.g7 : C.amber, { r: Math.min(8, hh / 2) }); T(x0 + 6 + tw0 + 6, y + (ROW - hh) / 2, tw, hh, tt, { size: fs * 0.85, bold: true, color: C.w, align: 'c', valign: 'm' }); }
+        const txt = `${(it.grupo || 'Sem bloco').toUpperCase()}  ·  ${plural(it.n, 'projeto', 'projetos')}${it.cont ? ' (cont.)' : ''}`;
+        T(x0 + 6, y + 1, L - x0 - 14, ROW - 2, clip(txt, L - x0 - 14, fs * 1.15), { size: fs * 0.95, bold: true, color: C.g7, valign: 'm', nowrap: true });
+        if (it.reap) { const tt = it.reap === 'sim' ? 'Com reaproveitamento' : 'Sem reaproveitamento', ts = Math.max(7, fs * 0.85), tw = Math.round(tt.length * ts * 0.62 + 18), hh = Math.max(9, ROW - 6);
+          R(L + 6, y + (ROW - hh) / 2, tw, hh, it.reap === 'sim' ? C.g7 : C.amber, { r: Math.min(7, hh / 2) });
+          T(L + 6, y + (ROW - hh) / 2, tw, hh, tt, { size: ts, bold: true, color: C.w, align: 'c', valign: 'm', nowrap: true }); }
         return;
       }
       const { cr, pz } = it, p = cr.projeto;
@@ -426,7 +428,7 @@
     const box = `left:${s.x}px;top:${s.y}px;width:${s.w}px;height:${s.h}px`;
     if (s.t === 'rect') return `<div class="sx-r" style="${box};background:#${s.fill};${s.r ? `border-radius:${s.r}px;` : ''}${s.line ? `box-shadow:inset 0 0 0 1px #${s.line};` : ''}"></div>`;
     const jc = { t: 'flex-start', m: 'center', b: 'flex-end' }[s.valign], ta = { l: 'left', c: 'center', r: 'right' }[s.align];
-    return `<div class="sx-t" style="${box};justify-content:${jc};text-align:${ta}">${s.paras.map(p => `<p>${p.map(r => `<span style="font-size:${r.size}px;color:#${r.c};font-weight:${r.b ? 700 : 400}">${escH(r.s) || '&nbsp;'}</span>`).join('')}</p>`).join('')}</div>`;
+    return `<div class="sx-t" style="${box};justify-content:${jc};text-align:${ta}${s.nowrap ? ';white-space:nowrap;overflow:hidden' : ''}">${s.paras.map(p => `<p>${p.map(r => `<span style="font-size:${r.size}px;color:#${r.c};font-weight:${r.b ? 700 : 400}">${escH(r.s) || '&nbsp;'}</span>`).join('')}</p>`).join('')}</div>`;
   }
   const htmlOf = list => list.map((S, i) => `<div class="sx-wrap"><div class="sx-slide" aria-label="Slide ${i + 1} de ${list.length}">${S.map(shapeHTML).join('')}</div></div>`).join('');
 
@@ -449,7 +451,7 @@
     const ps = s.paras.map(p => `<a:p><a:pPr algn="${algn}"><a:lnSpc><a:spcPct val="100000"/></a:lnSpc></a:pPr>${p.map(r =>
       `<a:r><a:rPr lang="pt-BR" sz="${Math.round(r.size * 75)}" b="${r.b ? 1 : 0}" dirty="0"><a:solidFill><a:srgbClr val="${r.c}"/></a:solidFill><a:latin typeface="Arial"/><a:cs typeface="Arial"/></a:rPr><a:t>${escX(r.s)}</a:t></a:r>`).join('')}</a:p>`).join('');
     return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Texto ${id}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${xfrm}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>`
-      + `<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="${anchor}"><a:noAutofit/></a:bodyPr><a:lstStyle/>${ps}</p:txBody></p:sp>`;
+      + `<p:txBody><a:bodyPr wrap="${s.nowrap ? 'none' : 'square'}" lIns="0" tIns="0" rIns="0" bIns="0" anchor="${anchor}"><a:noAutofit/></a:bodyPr><a:lstStyle/>${ps}</p:txBody></p:sp>`;
   }
 
   const THEME = `${HEAD}<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Capacity Calculator"><a:themeElements>`

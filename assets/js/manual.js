@@ -186,6 +186,10 @@
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
+    { versao: '1.12.6', data: '2026-12-29', titulo: 'Tag de reaproveitamento ajustada', itens: [
+      { tipo: 'correcao', secao: 'cronograma', texto: 'A tag de reaproveitamento ficava por cima do nome do bloco. Agora ela fica numa posição fixa: no começo da linha do tempo, tanto na tela quanto no PowerPoint, e o texto não quebra.' },
+      { tipo: 'correcao', secao: 'cronograma', texto: 'O quadro "Para a diretoria" cabe na tela: a escolha de reaproveitamento mostra o texto inteiro e a tabela não passa da borda.' },
+    ] },
     { versao: '1.12.5', data: '2026-12-29', titulo: 'Tag de reaproveitamento nos blocos', itens: [
       { tipo: 'novo', secao: 'cronograma', texto: 'Cada bloco pode ter a tag "Com reaproveitamento" ou "Sem reaproveitamento". Ela aparece no resumo, na linha do tempo e no PowerPoint (na faixa do bloco e na tabela por bloco), para ajudar a justificar os prazos.' },
     ] },

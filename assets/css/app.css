@@ -363,6 +363,12 @@ details.man-s { margin-bottom: 8px; }
 
 .tag-reap { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 11px; text-transform: none; letter-spacing: 0; color: #fff; background: var(--green); vertical-align: 1px; }
 .tag-reap.nao { background: #8F5E00; }
-.g-tag { font-size: 10.5px; font-weight: 700; }
-.g-tag.sim { fill: var(--green); } .g-tag.nao { fill: #8F5E00; }
+.g-tag { font-size: 11px; font-weight: 700; fill: #fff; }
+.g-tag-bg.sim { fill: var(--green); } .g-tag-bg.nao { fill: #8F5E00; }
 .sel-reap { width: 205px; } .sel-reap.reap-sim { color: var(--green); font-weight: 600; } .sel-reap.reap-nao { color: #8F5E00; font-weight: 600; }
+.bloco-chip select.input { width: 205px; }
+.t-dir .segmented button { white-space: nowrap; }
+.t-dir select.input { min-width: 140px; max-width: 180px; }
+.t-dir .num-in { width: 64px; }
+.t-dir th, .t-dir td { padding-left: 8px; padding-right: 8px; }
+.t-dir td:first-child { min-width: 150px; }

@@ -4,6 +4,11 @@ Tudo o que mudou no Capacity Calculator, versão por versão (do mais recente pa
 O mesmo conteúdo aparece na ferramenta em **Manual › Histórico de alterações** (`#/manual/historico`).
 Gerado por `node tools/gerar-changelog.js` a partir de `assets/js/manual.js` — edite lá, não aqui.
 
+## v1.12.6 — 29/12/2026 · Tag de reaproveitamento ajustada
+
+- **Correção:** A tag de reaproveitamento ficava por cima do nome do bloco. Agora ela fica numa posição fixa: no começo da linha do tempo, tanto na tela quanto no PowerPoint, e o texto não quebra. _(Manual: Passo 3 · Cronograma)_
+- **Correção:** O quadro "Para a diretoria" cabe na tela: a escolha de reaproveitamento mostra o texto inteiro e a tabela não passa da borda. _(Manual: Passo 3 · Cronograma)_
+
 ## v1.12.5 — 29/12/2026 · Tag de reaproveitamento nos blocos
 
 - **Novo:** Cada bloco pode ter a tag "Com reaproveitamento" ou "Sem reaproveitamento". Ela aparece no resumo, na linha do tempo e no PowerPoint (na faixa do bloco e na tabela por bloco), para ajudar a justificar os prazos. _(Manual: Passo 3 · Cronograma)_
