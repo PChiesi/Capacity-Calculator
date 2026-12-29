@@ -197,7 +197,7 @@
       antes do fim de vigência; cada projeto pode ter a sua data de início (p.prazoInicio). */
   function prazoProjetos(state, cr) {
     const cfg = state.config || {};
-    if (cr.fimUtil == null || cr.inicio == null) return null;
+    if (cr.fimUtil == null || cr.inicio == null || cr.projeto.semPrazo) return null; // projeto sem a faixa de prazo
     const cal = calendar(cfg.calendario || 'uteis', state.feriados);
     const n = Number(cfg.prazoMeses) >= 0 && cfg.prazoMeses !== '' ? Number(cfg.prazoMeses) : 2;
     const proprio = toDay(cr.projeto.prazoInicio);

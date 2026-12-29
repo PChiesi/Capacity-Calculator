@@ -76,7 +76,7 @@
         <li><b>Resumo por projeto</b> e <b>Módulos de cada projeto</b> (abra um projeto para ver % do módulo, dias exatos, dias úteis, início, fim e a observação).</li>
         <li><b>Imprimir</b> gera uma página limpa (ou PDF). <b>Excel</b> exporta tudo.</li>
         <li><b>Para a diretoria</b> (só no cronograma):
-          <ul><li><b>Prazo do time de projetos:</b> por padrão, os <i>2 meses antes do fim de vigência</i> (o número de meses é ajustável). O início do prazo é o mesmo dia, N meses antes, ou o dia útil seguinte. Cada projeto pode ter a sua própria data em <i>Início dado pelo time</i>.</li>
+          <ul><li><b>Prazo do time de projetos:</b> por padrão, os <i>2 meses antes do fim de vigência</i> (o número de meses é ajustável). O início do prazo é o mesmo dia, N meses antes, ou o dia útil seguinte. Cada projeto pode ter a sua própria data em <i>Início dado pelo time</i>. Em <i>Prazo do time</i>, desmarque o projeto que não deve ter a faixa de prazo: ele sai da comparação, da linha do tempo e dos slides (fica "sem prazo").</li>
             <li><b>Planejado × prazo:</b> compara os dias úteis do cronograma com os dias úteis da janela do time. <i>Cabe</i> (com a folga) ou <i>N dias a mais</i>, que é quanto o trabalho precisa começar antes do início dado. Aparece no resumo, nos indicadores e como colchete em cima da linha do tempo (azul cabe, vermelho não cabe).</li>
             <li><b>Blocos:</b> crie quantos quiser, dê nome e escolha o bloco de cada projeto. A linha do tempo, o resumo e o PowerPoint agrupam os projetos por bloco, na ordem dos blocos; os sem bloco ficam no fim.</li>
             <li><b>Produtos e sistema:</b> quantidade de produtos do projeto e se eles usam <i>Só core</i> ou <i>Core + cotador</i>. Só aparecem no cronograma e nos slides.</li>
@@ -186,6 +186,10 @@
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
+    { versao: '1.12.2', data: '2026-12-29', titulo: 'Prazo do time por projeto', itens: [
+      { tipo: 'novo', secao: 'cronograma', texto: 'Em "Para a diretoria", cada projeto tem a opção Prazo do time (Sim/Não): quem fica sem prazo não ganha a faixa nem entra na comparação com o planejado.' },
+      { tipo: 'correcao', secao: 'cronograma', texto: 'Com muitos blocos, a lista de blocos saía da tela à direita; agora quebra para a linha de baixo.' },
+    ] },
     { versao: '1.12.1', data: '2026-12-29', titulo: 'Linha do tempo do PowerPoint em um slide', itens: [
       { tipo: 'melhoria', secao: 'cronograma', texto: 'No PowerPoint para a diretoria, a linha do tempo cabe sempre em um slide só, qualquer que seja a quantidade de projetos.' },
       { tipo: 'melhoria', secao: 'cronograma', texto: 'Os anos aparecem em faixas destacadas e todos os meses aparecem embaixo (com muitos meses, só a inicial).' },

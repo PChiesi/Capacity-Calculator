@@ -405,15 +405,16 @@
         <td><select class="input input-sm" data-act="pj-bloco" data-id="${p.id}" aria-label="Bloco do projeto">${optBloco(p)}</select></td>
         <td><input class="input input-sm num-in" type="text" inputmode="numeric" autocomplete="off" data-act="pj-produtos" data-id="${p.id}" data-k="pp-${p.id}" value="${p.produtos === '' || p.produtos == null ? '' : p.produtos}" placeholder="—" aria-label="Quantidade de produtos"></td>
         <td><div class="segmented seg-sm" role="group">${[['core', 'Só core', 'Os produtos usam só o sistema core'], ['cotador', 'Core + cotador', 'Os produtos têm cotador além do core']].map(([v, t, tip]) => `<button class="${p.sistema === v ? 'on' : ''}" data-act="pj-sistema" data-id="${p.id}" data-v="${v}" data-tip="${tip}">${t}</button>`).join('')}</div></td>
-        <td>${campoData(p.prazoInicio, `data-act="pj-prazo" data-id="${p.id}" data-k="pz-${p.id}" aria-label="Início dado pelo time de projetos"`, 'input-sm')}<small class="muted d-block">${p.prazoInicio ? 'data própria do projeto' : pz ? `automático: ${fmtD(pz.inicio)}` : 'falta o cronograma'}</small></td>
-        <td class="c">${badgePrazo(pz)}</td></tr>`; }).join('');
+        <td class="c"><label class="switch-l" data-tip="Mostrar a faixa do prazo do time de projetos e comparar com o planejado"><input type="checkbox" data-act="pj-temprazo" data-id="${p.id}" ${p.semPrazo ? '' : 'checked'} aria-label="Usar o prazo do time de projetos"> ${p.semPrazo ? 'Não' : 'Sim'}</label></td>
+        <td>${p.semPrazo ? '<span class="muted">—</span>' : `${campoData(p.prazoInicio, `data-act="pj-prazo" data-id="${p.id}" data-k="pz-${p.id}" aria-label="Início dado pelo time de projetos"`, 'input-sm')}<small class="muted d-block">${p.prazoInicio ? 'data própria do projeto' : pz ? `automático: ${fmtD(pz.inicio)}` : 'falta o cronograma'}</small>`}</td>
+        <td class="c">${p.semPrazo ? '<span class="badge">sem prazo</span>' : badgePrazo(pz)}</td></tr>`; }).join('');
     return `<div class="card mt-3"><div class="card-head row between wrap gap-2"><div><h3>Para a diretoria</h3><span class="hint">Só no cronograma: prazo do time de projetos, blocos e produtos. Entram na linha do tempo e no PowerPoint.</span></div>
         <span class="row gap-1"><button class="btn" data-act="cr-slides">${icon('play')}Ver os slides</button><button class="btn btn-primary" data-act="cr-pptx">${icon('download')}PowerPoint para a diretoria</button></span></div>
       <div class="card-pad opts dir-opts">
         <div class="opt"><span class="opt-l">${icon('flag')}Prazo do time de projetos</span><span class="row gap-1 nowrap"><input class="input input-sm num-in w-num" type="text" inputmode="numeric" autocomplete="off" data-act="cfg-prazo" data-k="cfg-prazo" value="${cfg.prazoMeses === '' || cfg.prazoMeses == null ? 2 : cfg.prazoMeses}" aria-label="Meses antes do fim de vigência"><span class="muted">meses antes do fim de vigência</span></span></div>
-        <div class="opt opt-grow"><span class="opt-l">${icon('layers')}Blocos</span><span class="row gap-1 wrap">${st.blocos.map(b => `<span class="bloco-chip"><input class="input input-sm" data-act="bl-nome" data-id="${b.id}" data-k="bl-${b.id}" value="${esc(b.nome)}" aria-label="Nome do bloco"><button class="btn btn-sm btn-ghost btn-icon" data-act="bl-del" data-id="${b.id}" data-tip="Excluir o bloco (os projetos ficam sem bloco)" aria-label="Excluir bloco">${icon('x')}</button></span>`).join('')}<button class="btn btn-sm" data-act="bl-add">${icon('plus')}Novo bloco</button></span></div>
+        <div class="opt opt-grow"><span class="opt-l">${icon('layers')}Blocos</span><span class="bloco-list">${st.blocos.map(b => `<span class="bloco-chip"><input class="input input-sm" data-act="bl-nome" data-id="${b.id}" data-k="bl-${b.id}" value="${esc(b.nome)}" aria-label="Nome do bloco"><button class="btn btn-sm btn-ghost btn-icon" data-act="bl-del" data-id="${b.id}" data-tip="Excluir o bloco (os projetos ficam sem bloco)" aria-label="Excluir bloco">${icon('x')}</button></span>`).join('')}<button class="btn btn-sm" data-act="bl-add">${icon('plus')}Novo bloco</button></span></div>
       </div>
-      <div class="table-wrap"><table class="table table-sm t-dir"><thead><tr><th>Projeto</th><th>Bloco</th><th class="c">Produtos</th><th>Sistema</th><th>Início dado pelo time</th><th class="c">Planejado × prazo</th></tr></thead><tbody>${linhas}</tbody></table></div></div>`;
+      <div class="table-wrap"><table class="table table-sm t-dir"><thead><tr><th>Projeto</th><th>Bloco</th><th class="c">Produtos</th><th>Sistema</th><th class="c">Prazo do time</th><th>Início dado pelo time</th><th class="c">Planejado × prazo</th></tr></thead><tbody>${linhas}</tbody></table></div></div>`;
   }
 
   function vCronograma() {
@@ -820,6 +821,7 @@
     'proj-fim': (e, d) => { const v = dataDoCampo(e); if (v !== undefined) Store.set(() => { proj(d.id).fim = v; }); },
     'pj-bloco': (e, d) => Store.set(() => { proj(d.id).bloco = e.target.value; }),
     'pj-produtos': (e, d) => { if (!numeroOk(e)) return; const n = lerNum(e.target.value); Store.set(() => { proj(d.id).produtos = n === '' || n == null ? '' : Math.max(0, Math.round(n)); }); },
+    'pj-temprazo': (e, d) => Store.set(() => { proj(d.id).semPrazo = !e.target.checked; }),
     'pj-prazo': (e, d) => { const v = dataDoCampo(e); if (v !== undefined) Store.set(() => { proj(d.id).prazoInicio = v; }); },
     'bl-nome': (e, d) => Store.set(s => { const b = s.blocos.find(x => x.id === d.id); if (b) b.nome = e.target.value.trim() || 'Bloco'; }),
     'cfg-prazo': e => { if (!numeroOk(e)) return; const n = lerNum(e.target.value); Store.set(s => { s.config.prazoMeses = n === '' || n == null ? 2 : Math.max(0, Math.min(60, Math.round(n))); }); },

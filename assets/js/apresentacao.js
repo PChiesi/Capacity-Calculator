@@ -230,11 +230,11 @@
   const SIS = { core: 'Só core', cotador: 'Core + cotador' };
   const sisTxt = p => SIS[p.sistema] || '—';
   const prodTxt = p => (p.produtos === '' || p.produtos == null ? '—' : String(p.produtos));
-  const situ = pz => (!pz ? ['—', C.muted] : pz.cabe ? [pz.diferenca < 0 ? `Cabe (sobram ${-pz.diferenca})` : 'Cabe no prazo', C.g7] : [`${pz.diferenca} dias a mais`, C.r]);
+  const situ = pz => (!pz ? ['Sem prazo', C.muted] : pz.cabe ? [pz.diferenca < 0 ? `Cabe (sobram ${-pz.diferenca})` : 'Cabe no prazo', C.g7] : [`${pz.diferenca} dias a mais`, C.r]);
 
   /* Resumo */
   function cronResumo(m, i, n) {
-    const nf = m.fora.length, nOk = m.lista.filter(x => x.pz && x.pz.cabe).length;
+    const nf = m.fora.length, nOk = m.lista.filter(x => x.pz && x.pz.cabe).length, nPz = m.lista.filter(x => x.pz).length;
     const title = !m.lista.length ? 'Ainda não há projetos no cronograma'
       : nf === 0 ? `Os ${plural(m.lista.length, 'projeto cabe', 'projetos cabem')} no prazo dado pelo time de projetos`.replace('Os 1 projeto', 'O projeto')
       : `${nf} de ${plural(m.lista.length, 'projeto', 'projetos')} ${nf === 1 ? 'pede' : 'pedem'} mais tempo que o prazo do time de projetos`;
@@ -242,7 +242,7 @@
     const cw = (W - 2 * M - 3 * 20) / 4, cy = 168;
     const maior = m.fora[0];
     card(R, T, M, cy, cw, 150, 'Projetos no cronograma', String(m.lista.length), m.nTotal > m.lista.length ? `de ${m.nTotal} cadastrados (${m.nTotal - m.lista.length} sem fim de vigência ou dias)` : (m.agrupa ? `em ${plural(m.blocos.length, 'bloco', 'blocos')}` : 'todos calculados'), C.g7);
-    card(R, T, M + (cw + 20), cy, cw, 150, 'Dentro do prazo', `${nOk}/${m.lista.length}`, nf ? `${plural(nf, 'projeto precisa', 'projetos precisam')} começar antes do prazo dado` : 'todos cabem na janela do time de projetos', nf ? C.r : C.g7);
+    card(R, T, M + (cw + 20), cy, cw, 150, 'Dentro do prazo', nPz ? `${nOk}/${nPz}` : '—', nPz < m.lista.length && !nf ? `${plural(m.lista.length - nPz, 'projeto', 'projetos')} sem prazo do time` : nf ? `${plural(nf, 'projeto precisa', 'projetos precisam')} começar antes do prazo dado` : 'todos cabem na janela do time de projetos', nf ? C.r : C.g7);
     card(R, T, M + 2 * (cw + 20), cy, cw, 150, 'Maior diferença', maior ? `+${maior.pz.diferenca}` : '0', maior ? `dias úteis em ${clip(maior.cr.projeto.nome, cw - 60, 12)}` : 'nenhum projeto passa do prazo', maior ? C.r : C.g7);
     card(R, T, M + 3 * (cw + 20), cy, cw, 150, 'Produtos considerados', m.comProd ? String(m.prod) : '—', m.comProd ? `${plural(m.core.length, 'projeto', 'projetos')} só core · ${m.cotador.length} com cotador` : 'informe a quantidade de produtos no cronograma', C.azul);
     // por bloco
@@ -254,11 +254,11 @@
     const maxL = 7, mostrar = blocos.slice(0, maxL);
     mostrar.forEach((b, k) => {
       const y = ty + 64 + k * 34; if (k % 2 === 0) R(M, y, W - 2 * M, 34, C.g0);
-      const it = b.itens, okb = it.filter(z => z.pz && z.pz.cabe).length;
+      const it = b.itens, okb = it.filter(z => z.pz && z.pz.cabe).length, npb = it.filter(z => z.pz).length;
       const vals = [b.nome || 'Sem bloco', String(it.length), it.some(z => z.cr.projeto.produtos !== '' && z.cr.projeto.produtos != null) ? String(it.reduce((s, z) => s + (Number(z.cr.projeto.produtos) || 0), 0)) : '—',
         String(it.filter(z => z.cr.projeto.sistema === 'core').length), String(it.filter(z => z.cr.projeto.sistema === 'cotador').length),
-        dd(Math.min(...it.map(z => z.cr.inicio))), dd(Math.max(...it.map(z => z.cr.fimUtil))), `${okb}/${it.length}`];
-      let xx = M; cols.forEach(([, w, a], j) => { T(xx + 12, y, w - 24, 34, j === 0 ? clip(vals[j], w - 24, 13) : vals[j], { size: 13, bold: j === 0 || j === 7, valign: 'm', align: a, color: j === 7 && okb < it.length ? C.r : C.ink }); xx += w; });
+        dd(Math.min(...it.map(z => z.cr.inicio))), dd(Math.max(...it.map(z => z.cr.fimUtil))), npb ? `${okb}/${npb}` : '—'];
+      let xx = M; cols.forEach(([, w, a], j) => { T(xx + 12, y, w - 24, 34, j === 0 ? clip(vals[j], w - 24, 13) : vals[j], { size: 13, bold: j === 0 || j === 7, valign: 'm', align: a, color: j === 7 && okb < npb ? C.r : C.ink }); xx += w; });
     });
     if (blocos.length > maxL) T(M, ty + 64 + maxL * 34 + 6, 600, 16, `+ ${blocos.length - maxL} blocos no detalhe dos próximos slides`, { size: 11, color: C.muted });
     return S;
@@ -347,7 +347,7 @@
     const lw = 700, top = 168;
     R(M, top, lw, 488, C.w, { r: 10, line: C.line });
     T(M + 24, top + 16, lw - 48, 20, nf ? 'Projetos que passam do prazo do time de projetos' : 'Folga de cada projeto no prazo', { size: 15, bold: true });
-    const lst = (nf ? m.fora : m.lista.slice().sort((a, b) => (a.pz ? a.pz.diferenca : 0) - (b.pz ? b.pz.diferenca : 0)).reverse()).slice(0, 9);
+    const lst = (nf ? m.fora : m.lista.filter(x => x.pz).sort((a, b) => (a.pz ? a.pz.diferenca : 0) - (b.pz ? b.pz.diferenca : 0)).reverse()).slice(0, 9);
     const vmax = Math.max(1, ...lst.map(x => Math.abs(x.pz ? x.pz.diferenca : 0)));
     lst.forEach((x, k) => {
       const y = top + 52 + k * 46, d = x.pz ? x.pz.diferenca : 0, bx = M + 24 + 330, bw = lw - 24 - 110 - (bx - M);

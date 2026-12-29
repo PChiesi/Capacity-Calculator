@@ -61,7 +61,7 @@
       id: p.id || uid('p'), nome: p.nome || `Projeto ${i + 1}`, dias: p.dias === '' || p.dias == null ? '' : Number(p.dias),
       fim: p.fim || '', cor: p.cor || CORES[i % CORES.length],
       modulos: p.modulos || {}, acomp: p.acomp || {},
-      bloco: p.bloco || '', produtos: p.produtos === '' || p.produtos == null ? '' : Number(p.produtos), sistema: p.sistema === 'cotador' || p.sistema === 'core' ? p.sistema : '', prazoInicio: p.prazoInicio || '',
+      bloco: p.bloco || '', produtos: p.produtos === '' || p.produtos == null ? '' : Number(p.produtos), sistema: p.sistema === 'cotador' || p.sistema === 'core' ? p.sistema : '', prazoInicio: p.prazoInicio || '', semPrazo: !!p.semPrazo,
     }));
     s.blocos = (s.blocos || []).map(b => ({ id: b.id || uid('b'), nome: b.nome || 'Bloco' }));
     s.acompanhamento = (s.acompanhamento || []).map(f => ({ id: f.id || uid('a'), nome: f.nome || 'Acompanhamento', dias: f.dias === '' || f.dias == null ? '' : Number(f.dias), dedicacao: f.dedicacao == null || f.dedicacao === '' ? 0.5 : Number(f.dedicacao), ativo: f.ativo !== false, modo: f.modo === 'data' ? 'data' : 'dias', ate: f.ate || '' }));

@@ -280,6 +280,8 @@ const f27 = Calc.feriadosSP(2027).map(f => f.data);
   igual('prazo: com 3 meses começa em 31/12/2026', iso(Calc.prazoProjetos(st, Calc.cronograma(st, st.projetos[0])).inicio), '2026-12-31');
   st.projetos[0].prazoInicio = '2027-03-01';
   igual('prazo: data do próprio projeto', Calc.prazoProjetos(st, Calc.cronograma(st, st.projetos[0])).dias, 23);
+  st.projetos[0].semPrazo = true;
+  igual('prazo: projeto sem a faixa de prazo não compara', Calc.prazoProjetos(st, Calc.cronograma(st, st.projetos[0])), null);
   igual('menos 1 mês de 31/03 = 28/02', iso(Calc.menosMeses(d('2027-03-31'), 1)), '2027-02-28');
 }
 

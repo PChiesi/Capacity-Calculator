@@ -349,7 +349,10 @@ details.man-s { margin-bottom: 8px; }
 .tr-grp td { background: color-mix(in srgb, var(--green) 8%, transparent); color: var(--green); font-weight: 700; text-transform: uppercase; font-size: 12px; letter-spacing: .03em; }
 .d-block { display: block; }
 .dir-opts { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
-.opt-grow { flex: 1 1 420px; }
+.opt-grow { flex: 1 1 100%; min-width: 0; flex-wrap: nowrap; align-items: flex-start; }
+.opt-grow .opt-l { padding-top: 6px; white-space: nowrap; }
+.bloco-list { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 auto; min-width: 0; }
+.switch-l { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; }
 .bloco-chip { display: inline-flex; align-items: center; gap: 2px; }
 .bloco-chip .input { width: 150px; }
 .w-num { width: 64px; }
