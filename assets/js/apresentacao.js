@@ -267,11 +267,23 @@
   /* Linha do tempo: sempre um slide só (as linhas se ajustam à quantidade de projetos) */
   function cronTimeline(m, itens, i, n) {
     const { S, R, T } = baseC(m, i, n, 'Cronograma · linha do tempo', m.fora.length ? 'Planejado na ferramenta × prazo do time de projetos' : 'Linha do tempo dos projetos, dentro do prazo do time de projetos');
-    const x0 = M, cN = 230, cP = 66, cS = 112, L = x0 + cN + cP + cS + 12, Rr = W - M, top = 160;
     const nProj = itens.filter(x => x.cr).length, temAc = itens.some(x => x.cr && x.cr.acompanhamento.length);
-    const baseY = top + 50, fimY = 640 - (temAc ? 16 : 0);
-    const ROW = Math.max(9, Math.min(36, (fimY - baseY) / Math.max(1, itens.length)));
-    const fs = Math.max(6.5, Math.min(13, ROW * 0.42)), fsS = Math.max(6, Math.min(11.5, ROW * 0.36));
+    // legenda completa (prazo, fim de vigência, todos os módulos e fases), quebrando linha
+    const mods = [...new Map(itens.filter(x => x.cr).flatMap(x => x.cr.linhas.map(l => [l.modulo.id, l.modulo]))).values()];
+    const fases = [...new Map(itens.filter(x => x.cr).flatMap(x => x.cr.acompanhamento.filter(a => a.diasUteis).map(a => [a.fase.id, a.fase]))).values()];
+    const legItens = [[C.azul, 'Prazo do time de projetos (cabe)'], [C.r, 'Prazo do time de projetos (não cabe)'], [C.g9, 'Fim de vigência']]
+      .concat(mods.map(md => [hex(Charts.corModulo(m.st, md.id)), md.nome]), fases.map(f => [hex(Charts.corFase(m.st, f.id)), `${f.nome} (depois da entrega)`, true]));
+    const legLinhas = [[]]; let lw = 0;
+    legItens.forEach(it => { const w = 24 + it[1].length * 5.5; if (lw + w > W - 2 * M && legLinhas[legLinhas.length - 1].length) { legLinhas.push([]); lw = 0; } legLinhas[legLinhas.length - 1].push([it[0], it[1], !!it[2], w]); lw += w + 10; });
+    const legH = legLinhas.length * 17 + 6;
+    const top = 160, baseY = top + 50, fimY = 668 - legH;
+    const ROW = Math.max(8, Math.min(36, (fimY - baseY) / Math.max(1, itens.length)));
+    const fs = Math.max(6.5, Math.min(13, ROW * 0.45)), fsS = Math.max(6, Math.min(11.5, ROW * 0.38));
+    // colunas da esquerda no tamanho do maior nome
+    const maiorNome = Math.max(8, ...itens.filter(x => x.cr).map(x => String(x.cr.projeto.nome).length));
+    const cN = Math.round(Math.max(110, Math.min(230, maiorNome * fs * 0.56 + 10)));
+    const cP = 60, cS = Math.round(Math.max(78, Math.min(104, 15 * fsS * 0.6 + 10)));
+    const x0 = M, L = x0 + cN + cP + cS + 8, Rr = W - M;
     const span = Math.max(1, m.fim - m.ini + 1), X = d => L + (d - m.ini) / span * (Rr - L);
     // cabeçalho: anos (faixa) e todos os meses
     T(x0, top + 22, cN, 26, 'Projeto', { size: 11, bold: true, color: C.muted, valign: 'm' });
@@ -303,7 +315,7 @@
     R(x0, baseY - 2, W - 2 * M, 1.5, C.gray);
     itens.forEach((it, k) => {
       const y = baseY + k * ROW;
-      if (it.grupo !== undefined) { R(x0, y + 1, L - x0 - 8, ROW - 2, C.g1, { r: 3 }); T(x0 + 8, y + 1, L - x0 - 16, ROW - 2, `${(it.grupo || 'Sem bloco').toUpperCase()}  ·  ${plural(it.n, 'projeto', 'projetos')}`, { size: fs * 0.95, bold: true, color: C.g7, valign: 'm' }); return; }
+      if (it.grupo !== undefined) { R(x0, y + 1, L - x0 - 8, ROW - 2, C.g1, { r: 3 }); T(x0 + 6, y + 1, L - x0 - 12, ROW - 2, clip(`${(it.grupo || 'Sem bloco').toUpperCase()}  ·  ${plural(it.n, 'projeto', 'projetos')}`, L - x0 - 12, fs), { size: fs * 0.95, bold: true, color: C.g7, valign: 'm' }); return; }
       const { cr, pz } = it, p = cr.projeto;
       T(x0, y, cN - 8, ROW, clip(p.nome, cN - 8, fs), { size: fs, bold: true, valign: 'm' });
       T(x0 + cN, y, cP, ROW, prodTxt(p), { size: fs, valign: 'm', align: 'c' });
@@ -315,11 +327,8 @@
       if (pz) { const a = X(pz.inicio), b = X(cr.fimUtil + 1), cor = pz.cabe ? C.azul : C.r; R(a, y + 1, Math.max(3, b - a), bt, cor); R(a, y + 1, 3, bt + barH * 0.6, cor); R(b - 3, y + 1, 3, bt + barH * 0.6, cor); }
       const xf = X(cr.fimUtil + 1); R(xf - 1.5, y + 1, 3, ROW - 3, C.g9);
     });
-    const ly = baseY + itens.length * ROW + 10;
-    const leg = [[C.azul, 'Prazo do time de projetos (cabe)'], [C.r, 'Prazo do time de projetos (não cabe)'], [C.g9, 'Fim de vigência']];
-    const mods = [...new Map(itens.filter(x => x.cr).flatMap(x => x.cr.linhas.map(l => [l.modulo.id, l.modulo]))).values()].slice(0, 6);
-    let lx = x0; leg.concat(mods.map(md => [hex(Charts.corModulo(m.st, md.id)), md.nome])).forEach(([c, t]) => { const w = Math.min(240, 26 + t.length * 6.2); if (lx + w > W - M) return; R(lx, ly + 4, 12, 8, c, { r: 2 }); T(lx + 17, ly, w - 20, 16, t, { size: 10.5, color: C.muted }); lx += w + 8; });
-    if (temAc) T(x0, ly + 18, 900, 14, `Barra fina depois do fim de vigência = acompanhamento depois da entrega.${nProj > 20 ? ' Detalhe de cada projeto na tabela comparativa.' : ''}`, { size: 10.5, color: C.muted });
+    const ly = baseY + itens.length * ROW + 8;
+    legLinhas.forEach((ln, k) => { let lx = x0; ln.forEach(([c, t, fina, w]) => { const yy = ly + k * 17; R(lx, yy + (fina ? 6 : 3), 12, fina ? 4 : 10, c, { r: 2 }); T(lx + 17, yy, w - 17, 16, t, { size: 10, color: C.muted, valign: 'm' }); lx += w + 10; }); });
     return S;
   }
 

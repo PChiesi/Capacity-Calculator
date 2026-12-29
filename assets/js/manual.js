@@ -186,6 +186,10 @@
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
+    { versao: '1.12.3', data: '2026-12-29', titulo: 'Linha do tempo do PowerPoint mais larga', itens: [
+      { tipo: 'melhoria', secao: 'cronograma', texto: 'As colunas de projeto, produtos e sistema ficam do tamanho do maior nome, e a linha do tempo ganha o espaço que sobra.' },
+      { tipo: 'correcao', secao: 'cronograma', texto: 'A legenda mostra todos os itens (prazo, fim de vigência, todos os módulos e as fases depois da entrega), quebrando linha quando precisa.' },
+    ] },
     { versao: '1.12.2', data: '2026-12-29', titulo: 'Prazo do time por projeto', itens: [
       { tipo: 'novo', secao: 'cronograma', texto: 'Em "Para a diretoria", cada projeto tem a opção Prazo do time (Sim/Não): quem fica sem prazo não ganha a faixa nem entra na comparação com o planejado.' },
       { tipo: 'correcao', secao: 'cronograma', texto: 'Com muitos blocos, a lista de blocos saía da tela à direita; agora quebra para a linha de baixo.' },

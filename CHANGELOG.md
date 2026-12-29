@@ -4,6 +4,11 @@ Tudo o que mudou no Capacity Calculator, versão por versão (do mais recente pa
 O mesmo conteúdo aparece na ferramenta em **Manual › Histórico de alterações** (`#/manual/historico`).
 Gerado por `node tools/gerar-changelog.js` a partir de `assets/js/manual.js` — edite lá, não aqui.
 
+## v1.12.3 — 29/12/2026 · Linha do tempo do PowerPoint mais larga
+
+- **Melhoria:** As colunas de projeto, produtos e sistema ficam do tamanho do maior nome, e a linha do tempo ganha o espaço que sobra. _(Manual: Passo 3 · Cronograma)_
+- **Correção:** A legenda mostra todos os itens (prazo, fim de vigência, todos os módulos e as fases depois da entrega), quebrando linha quando precisa. _(Manual: Passo 3 · Cronograma)_
+
 ## v1.12.2 — 29/12/2026 · Prazo do time por projeto
 
 - **Novo:** Em "Para a diretoria", cada projeto tem a opção Prazo do time (Sim/Não): quem fica sem prazo não ganha a faixa nem entra na comparação com o planejado. _(Manual: Passo 3 · Cronograma)_
