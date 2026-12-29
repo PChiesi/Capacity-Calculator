@@ -33,7 +33,8 @@
     cargaDiaria: 7.75,            // horas de um dia de trabalho (7:45): converte as horas das demandas em pessoas
     mesInicio: '',
     meses: 25,                    // usado só com periodo 'fixo'
-    prazoMeses: 2,                // prazo do time de projetos: meses antes do fim de vigência
+    prazoMeses: 2,
+    slidesLinhaTempo: 1,          // linha do tempo do PowerPoint da diretoria: 1 ou 2 slides                // prazo do time de projetos: meses antes do fim de vigência
     periodo: 'auto',              // 'auto' (até o último mês com trabalho) | 'fixo' (quantidade de meses)
     fteAtualPadrao: 4,
   };

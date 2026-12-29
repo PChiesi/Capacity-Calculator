@@ -80,7 +80,7 @@
             <li><b>Planejado × prazo:</b> compara os dias úteis do cronograma com os dias úteis da janela do time. <i>Cabe</i> (com a folga) ou <i>N dias a mais</i>, que é quanto o trabalho precisa começar antes do início dado. Aparece no resumo, nos indicadores e como colchete em cima da linha do tempo (azul cabe, vermelho não cabe).</li>
             <li><b>Blocos:</b> crie quantos quiser, dê nome e escolha o bloco de cada projeto. A linha do tempo, o resumo e o PowerPoint agrupam os projetos por bloco, na ordem dos blocos; os sem bloco ficam no fim.</li>
             <li><b>Produtos e sistema:</b> quantidade de produtos do projeto e se eles usam <i>Só core</i> ou <i>Core + cotador</i>. Só aparecem no cronograma e nos slides.</li>
-            <li><b>PowerPoint para a diretoria:</b> resumo com os números e a visão por bloco, linha do tempo por bloco, tabela comparativa e pontos de atenção. A linha do tempo cabe sempre em um slide só (as linhas se ajustam à quantidade de projetos), com os anos em faixa e todos os meses. Com muitos projetos, a tabela se divide em mais slides. <i>Ver os slides</i> abre a mesma apresentação na tela Apresentação, para mostrar em tela cheia ou salvar em PDF.</li></ul></li>
+            <li><b>PowerPoint para a diretoria:</b> resumo com os números e a visão por bloco, linha do tempo por bloco, tabela comparativa e pontos de atenção. A linha do tempo cabe em um slide só (as linhas se ajustam à quantidade de projetos), com os anos em faixa e todos os meses. Em <i>Linha do tempo no PowerPoint</i>, escolha <i>2 slides</i> para dividir os projetos em dois slides mais detalhados (a quebra cai entre blocos sempre que possível). Com muitos projetos, a tabela se divide em mais slides. <i>Ver os slides</i> abre a mesma apresentação na tela Apresentação, para mostrar em tela cheia ou salvar em PDF.</li></ul></li>
       </ul>` },
     { id: 'alocacao', grupo: 'passos', titulo: 'Passo 4 · Esforço e pessoas', html: `
       <ul>
@@ -186,6 +186,9 @@
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
+    { versao: '1.12.4', data: '2026-12-29', titulo: 'Linha do tempo em 1 ou 2 slides', itens: [
+      { tipo: 'novo', secao: 'cronograma', texto: 'Opção "Linha do tempo no PowerPoint": 1 slide (padrão) ou 2 slides, com os projetos divididos e as linhas maiores. A quebra cai entre blocos sempre que possível, e as duas partes usam a mesma escala de datas.' },
+    ] },
     { versao: '1.12.3', data: '2026-12-29', titulo: 'Linha do tempo do PowerPoint mais larga', itens: [
       { tipo: 'melhoria', secao: 'cronograma', texto: 'As colunas de projeto, produtos e sistema ficam do tamanho do maior nome, e a linha do tempo ganha o espaço que sobra.' },
       { tipo: 'correcao', secao: 'cronograma', texto: 'A legenda mostra todos os itens (prazo, fim de vigência, todos os módulos e as fases depois da entrega), quebrando linha quando precisa.' },

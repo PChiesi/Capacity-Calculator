@@ -265,8 +265,8 @@
   }
 
   /* Linha do tempo: sempre um slide só (as linhas se ajustam à quantidade de projetos) */
-  function cronTimeline(m, itens, i, n) {
-    const { S, R, T } = baseC(m, i, n, 'Cronograma · linha do tempo', m.fora.length ? 'Planejado na ferramenta × prazo do time de projetos' : 'Linha do tempo dos projetos, dentro do prazo do time de projetos');
+  function cronTimeline(m, itens, i, n, pag, nLinhas) {
+    const { S, R, T } = baseC(m, i, n, `Cronograma · linha do tempo${pag ? ` (${pag})` : ''}`, m.fora.length ? 'Planejado na ferramenta × prazo do time de projetos' : 'Linha do tempo dos projetos, dentro do prazo do time de projetos');
     const nProj = itens.filter(x => x.cr).length, temAc = itens.some(x => x.cr && x.cr.acompanhamento.length);
     // legenda completa (prazo, fim de vigência, todos os módulos e fases), quebrando linha
     const mods = [...new Map(itens.filter(x => x.cr).flatMap(x => x.cr.linhas.map(l => [l.modulo.id, l.modulo]))).values()];
@@ -277,10 +277,10 @@
     legItens.forEach(it => { const w = 24 + it[1].length * 5.5; if (lw + w > W - 2 * M && legLinhas[legLinhas.length - 1].length) { legLinhas.push([]); lw = 0; } legLinhas[legLinhas.length - 1].push([it[0], it[1], !!it[2], w]); lw += w + 10; });
     const legH = legLinhas.length * 17 + 6;
     const top = 160, baseY = top + 50, fimY = 668 - legH;
-    const ROW = Math.max(8, Math.min(36, (fimY - baseY) / Math.max(1, itens.length)));
+    const ROW = Math.max(8, Math.min(36, (fimY - baseY) / Math.max(1, nLinhas || itens.length)));
     const fs = Math.max(6.5, Math.min(13, ROW * 0.45)), fsS = Math.max(6, Math.min(11.5, ROW * 0.38));
     // colunas da esquerda no tamanho do maior nome
-    const maiorNome = Math.max(8, ...itens.filter(x => x.cr).map(x => String(x.cr.projeto.nome).length));
+    const maiorNome = Math.max(8, ...m.lista.map(x => String(x.cr.projeto.nome).length));
     const cN = Math.round(Math.max(110, Math.min(230, maiorNome * fs * 0.56 + 10)));
     const cP = 60, cS = Math.round(Math.max(78, Math.min(104, 15 * fsS * 0.6 + 10)));
     const x0 = M, L = x0 + cN + cP + cS + 8, Rr = W - M;
@@ -315,7 +315,7 @@
     R(x0, baseY - 2, W - 2 * M, 1.5, C.gray);
     itens.forEach((it, k) => {
       const y = baseY + k * ROW;
-      if (it.grupo !== undefined) { R(x0, y + 1, L - x0 - 8, ROW - 2, C.g1, { r: 3 }); T(x0 + 6, y + 1, L - x0 - 12, ROW - 2, clip(`${(it.grupo || 'Sem bloco').toUpperCase()}  ·  ${plural(it.n, 'projeto', 'projetos')}`, L - x0 - 12, fs), { size: fs * 0.95, bold: true, color: C.g7, valign: 'm' }); return; }
+      if (it.grupo !== undefined) { R(x0, y + 1, L - x0 - 8, ROW - 2, C.g1, { r: 3 }); T(x0 + 6, y + 1, L - x0 - 12, ROW - 2, clip(`${(it.grupo || 'Sem bloco').toUpperCase()}  ·  ${plural(it.n, 'projeto', 'projetos')}${it.cont ? ' (continuação)' : ''}`, L - x0 - 12, fs), { size: fs * 0.95, bold: true, color: C.g7, valign: 'm' }); return; }
       const { cr, pz } = it, p = cr.projeto;
       T(x0, y, cN - 8, ROW, clip(p.nome, cN - 8, fs), { size: fs, bold: true, valign: 'm' });
       T(x0 + cN, y, cP, ROW, prodTxt(p), { size: fs, valign: 'm', align: 'c' });
@@ -389,14 +389,24 @@
     const linhasTL = [];
     let g;
     m.lista.forEach(x => { if (m.agrupa && x.bloco !== g) { g = x.bloco; linhasTL.push({ grupo: g, n: m.lista.filter(y => y.bloco === g).length }); } linhasTL.push(x); });
-    const pagTL = [linhasTL];
+    // 1 slide (padrão) ou 2 slides mais detalhados, quebrando de preferência entre blocos
+    let pagTL = [linhasTL];
+    if (Number(st.config.slidesLinhaTempo) === 2 && linhasTL.length > 3) {
+      const meio = linhasTL.length / 2;
+      let corte = Math.round(meio), melhor = Infinity;
+      linhasTL.forEach((x, k) => { if (k > 0 && x.grupo !== undefined && Math.abs(k - meio) < melhor) { melhor = Math.abs(k - meio); corte = k; } });
+      if (melhor > linhasTL.length / 4) corte = Math.round(meio);
+      const b = linhasTL.slice(corte);
+      if (b[0].grupo === undefined && m.agrupa) { const h = linhasTL.slice(0, corte).reverse().find(x => x.grupo !== undefined); if (h) b.unshift({ grupo: h.grupo, n: h.n, cont: true }); }
+      pagTL = [linhasTL.slice(0, corte), b];
+    }
     const POR2 = 12, pagTab = [];
     for (let k = 0; k < m.lista.length; k += POR2) pagTab.push(m.lista.slice(k, k + POR2));
     const n = 1 + (m.lista.length ? pagTL.length + pagTab.length + 1 : 0);
     const out = [cronResumo(m, 1, n)];
     if (!m.lista.length) return out;
     let i = 2;
-    pagTL.forEach(pg => out.push(cronTimeline(m, pg, i++, n)));
+    pagTL.forEach((pg, k) => out.push(cronTimeline(m, pg, i++, n, pagTL.length > 1 ? `${k + 1} de ${pagTL.length}` : '', Math.max(...pagTL.map(x => x.length)))));
     pagTab.forEach((pg, k) => out.push(cronTabela(m, pg, i++, n, pagTab.length > 1 ? `${k + 1} de ${pagTab.length}` : '')));
     out.push(cronAtencao(m, i++, n));
     return out;

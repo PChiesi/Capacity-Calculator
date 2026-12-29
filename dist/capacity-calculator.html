@@ -1901,7 +1901,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     cargaDiaria: 7.75,            // horas de um dia de trabalho (7:45): converte as horas das demandas em pessoas
     mesInicio: '',
     meses: 25,                    // usado só com periodo 'fixo'
-    prazoMeses: 2,                // prazo do time de projetos: meses antes do fim de vigência
+    prazoMeses: 2,
+    slidesLinhaTempo: 1,          // linha do tempo do PowerPoint da diretoria: 1 ou 2 slides                // prazo do time de projetos: meses antes do fim de vigência
     periodo: 'auto',              // 'auto' (até o último mês com trabalho) | 'fixo' (quantidade de meses)
     fteAtualPadrao: 4,
   };
@@ -3075,8 +3076,8 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
   }
 
   /* Linha do tempo: sempre um slide só (as linhas se ajustam à quantidade de projetos) */
-  function cronTimeline(m, itens, i, n) {
-    const { S, R, T } = baseC(m, i, n, 'Cronograma · linha do tempo', m.fora.length ? 'Planejado na ferramenta × prazo do time de projetos' : 'Linha do tempo dos projetos, dentro do prazo do time de projetos');
+  function cronTimeline(m, itens, i, n, pag, nLinhas) {
+    const { S, R, T } = baseC(m, i, n, `Cronograma · linha do tempo${pag ? ` (${pag})` : ''}`, m.fora.length ? 'Planejado na ferramenta × prazo do time de projetos' : 'Linha do tempo dos projetos, dentro do prazo do time de projetos');
     const nProj = itens.filter(x => x.cr).length, temAc = itens.some(x => x.cr && x.cr.acompanhamento.length);
     // legenda completa (prazo, fim de vigência, todos os módulos e fases), quebrando linha
     const mods = [...new Map(itens.filter(x => x.cr).flatMap(x => x.cr.linhas.map(l => [l.modulo.id, l.modulo]))).values()];
@@ -3087,10 +3088,10 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     legItens.forEach(it => { const w = 24 + it[1].length * 5.5; if (lw + w > W - 2 * M && legLinhas[legLinhas.length - 1].length) { legLinhas.push([]); lw = 0; } legLinhas[legLinhas.length - 1].push([it[0], it[1], !!it[2], w]); lw += w + 10; });
     const legH = legLinhas.length * 17 + 6;
     const top = 160, baseY = top + 50, fimY = 668 - legH;
-    const ROW = Math.max(8, Math.min(36, (fimY - baseY) / Math.max(1, itens.length)));
+    const ROW = Math.max(8, Math.min(36, (fimY - baseY) / Math.max(1, nLinhas || itens.length)));
     const fs = Math.max(6.5, Math.min(13, ROW * 0.45)), fsS = Math.max(6, Math.min(11.5, ROW * 0.38));
     // colunas da esquerda no tamanho do maior nome
-    const maiorNome = Math.max(8, ...itens.filter(x => x.cr).map(x => String(x.cr.projeto.nome).length));
+    const maiorNome = Math.max(8, ...m.lista.map(x => String(x.cr.projeto.nome).length));
     const cN = Math.round(Math.max(110, Math.min(230, maiorNome * fs * 0.56 + 10)));
     const cP = 60, cS = Math.round(Math.max(78, Math.min(104, 15 * fsS * 0.6 + 10)));
     const x0 = M, L = x0 + cN + cP + cS + 8, Rr = W - M;
@@ -3125,7 +3126,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     R(x0, baseY - 2, W - 2 * M, 1.5, C.gray);
     itens.forEach((it, k) => {
       const y = baseY + k * ROW;
-      if (it.grupo !== undefined) { R(x0, y + 1, L - x0 - 8, ROW - 2, C.g1, { r: 3 }); T(x0 + 6, y + 1, L - x0 - 12, ROW - 2, clip(`${(it.grupo || 'Sem bloco').toUpperCase()}  ·  ${plural(it.n, 'projeto', 'projetos')}`, L - x0 - 12, fs), { size: fs * 0.95, bold: true, color: C.g7, valign: 'm' }); return; }
+      if (it.grupo !== undefined) { R(x0, y + 1, L - x0 - 8, ROW - 2, C.g1, { r: 3 }); T(x0 + 6, y + 1, L - x0 - 12, ROW - 2, clip(`${(it.grupo || 'Sem bloco').toUpperCase()}  ·  ${plural(it.n, 'projeto', 'projetos')}${it.cont ? ' (continuação)' : ''}`, L - x0 - 12, fs), { size: fs * 0.95, bold: true, color: C.g7, valign: 'm' }); return; }
       const { cr, pz } = it, p = cr.projeto;
       T(x0, y, cN - 8, ROW, clip(p.nome, cN - 8, fs), { size: fs, bold: true, valign: 'm' });
       T(x0 + cN, y, cP, ROW, prodTxt(p), { size: fs, valign: 'm', align: 'c' });
@@ -3199,14 +3200,24 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     const linhasTL = [];
     let g;
     m.lista.forEach(x => { if (m.agrupa && x.bloco !== g) { g = x.bloco; linhasTL.push({ grupo: g, n: m.lista.filter(y => y.bloco === g).length }); } linhasTL.push(x); });
-    const pagTL = [linhasTL];
+    // 1 slide (padrão) ou 2 slides mais detalhados, quebrando de preferência entre blocos
+    let pagTL = [linhasTL];
+    if (Number(st.config.slidesLinhaTempo) === 2 && linhasTL.length > 3) {
+      const meio = linhasTL.length / 2;
+      let corte = Math.round(meio), melhor = Infinity;
+      linhasTL.forEach((x, k) => { if (k > 0 && x.grupo !== undefined && Math.abs(k - meio) < melhor) { melhor = Math.abs(k - meio); corte = k; } });
+      if (melhor > linhasTL.length / 4) corte = Math.round(meio);
+      const b = linhasTL.slice(corte);
+      if (b[0].grupo === undefined && m.agrupa) { const h = linhasTL.slice(0, corte).reverse().find(x => x.grupo !== undefined); if (h) b.unshift({ grupo: h.grupo, n: h.n, cont: true }); }
+      pagTL = [linhasTL.slice(0, corte), b];
+    }
     const POR2 = 12, pagTab = [];
     for (let k = 0; k < m.lista.length; k += POR2) pagTab.push(m.lista.slice(k, k + POR2));
     const n = 1 + (m.lista.length ? pagTL.length + pagTab.length + 1 : 0);
     const out = [cronResumo(m, 1, n)];
     if (!m.lista.length) return out;
     let i = 2;
-    pagTL.forEach(pg => out.push(cronTimeline(m, pg, i++, n)));
+    pagTL.forEach((pg, k) => out.push(cronTimeline(m, pg, i++, n, pagTL.length > 1 ? `${k + 1} de ${pagTL.length}` : '', Math.max(...pagTL.map(x => x.length)))));
     pagTab.forEach((pg, k) => out.push(cronTabela(m, pg, i++, n, pagTab.length > 1 ? `${k + 1} de ${pagTab.length}` : '')));
     out.push(cronAtencao(m, i++, n));
     return out;
@@ -3396,7 +3407,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
             <li><b>Planejado × prazo:</b> compara os dias úteis do cronograma com os dias úteis da janela do time. <i>Cabe</i> (com a folga) ou <i>N dias a mais</i>, que é quanto o trabalho precisa começar antes do início dado. Aparece no resumo, nos indicadores e como colchete em cima da linha do tempo (azul cabe, vermelho não cabe).</li>
             <li><b>Blocos:</b> crie quantos quiser, dê nome e escolha o bloco de cada projeto. A linha do tempo, o resumo e o PowerPoint agrupam os projetos por bloco, na ordem dos blocos; os sem bloco ficam no fim.</li>
             <li><b>Produtos e sistema:</b> quantidade de produtos do projeto e se eles usam <i>Só core</i> ou <i>Core + cotador</i>. Só aparecem no cronograma e nos slides.</li>
-            <li><b>PowerPoint para a diretoria:</b> resumo com os números e a visão por bloco, linha do tempo por bloco, tabela comparativa e pontos de atenção. A linha do tempo cabe sempre em um slide só (as linhas se ajustam à quantidade de projetos), com os anos em faixa e todos os meses. Com muitos projetos, a tabela se divide em mais slides. <i>Ver os slides</i> abre a mesma apresentação na tela Apresentação, para mostrar em tela cheia ou salvar em PDF.</li></ul></li>
+            <li><b>PowerPoint para a diretoria:</b> resumo com os números e a visão por bloco, linha do tempo por bloco, tabela comparativa e pontos de atenção. A linha do tempo cabe em um slide só (as linhas se ajustam à quantidade de projetos), com os anos em faixa e todos os meses. Em <i>Linha do tempo no PowerPoint</i>, escolha <i>2 slides</i> para dividir os projetos em dois slides mais detalhados (a quebra cai entre blocos sempre que possível). Com muitos projetos, a tabela se divide em mais slides. <i>Ver os slides</i> abre a mesma apresentação na tela Apresentação, para mostrar em tela cheia ou salvar em PDF.</li></ul></li>
       </ul>` },
     { id: 'alocacao', grupo: 'passos', titulo: 'Passo 4 · Esforço e pessoas', html: `
       <ul>
@@ -3502,6 +3513,9 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
+    { versao: '1.12.4', data: '2026-12-29', titulo: 'Linha do tempo em 1 ou 2 slides', itens: [
+      { tipo: 'novo', secao: 'cronograma', texto: 'Opção "Linha do tempo no PowerPoint": 1 slide (padrão) ou 2 slides, com os projetos divididos e as linhas maiores. A quebra cai entre blocos sempre que possível, e as duas partes usam a mesma escala de datas.' },
+    ] },
     { versao: '1.12.3', data: '2026-12-29', titulo: 'Linha do tempo do PowerPoint mais larga', itens: [
       { tipo: 'melhoria', secao: 'cronograma', texto: 'As colunas de projeto, produtos e sistema ficam do tamanho do maior nome, e a linha do tempo ganha o espaço que sobra.' },
       { tipo: 'correcao', secao: 'cronograma', texto: 'A legenda mostra todos os itens (prazo, fim de vigência, todos os módulos e as fases depois da entrega), quebrando linha quando precisa.' },
@@ -4054,6 +4068,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
         <span class="row gap-1"><button class="btn" data-act="cr-slides">${icon('play')}Ver os slides</button><button class="btn btn-primary" data-act="cr-pptx">${icon('download')}PowerPoint para a diretoria</button></span></div>
       <div class="card-pad opts dir-opts">
         <div class="opt"><span class="opt-l">${icon('flag')}Prazo do time de projetos</span><span class="row gap-1 nowrap"><input class="input input-sm num-in w-num" type="text" inputmode="numeric" autocomplete="off" data-act="cfg-prazo" data-k="cfg-prazo" value="${cfg.prazoMeses === '' || cfg.prazoMeses == null ? 2 : cfg.prazoMeses}" aria-label="Meses antes do fim de vigência"><span class="muted">meses antes do fim de vigência</span></span></div>
+        <div class="opt"><span class="opt-l">${icon('gantt')}Linha do tempo no PowerPoint</span><div class="segmented" role="group">${[['1', '1 slide', 'Todos os projetos num slide só'], ['2', '2 slides', 'Divide os projetos em dois slides, com linhas maiores e mais detalhadas (quebra entre blocos sempre que possível)']].map(([v, t, tip]) => `<button class="${String(cfg.slidesLinhaTempo || 1) === v ? 'on' : ''}" data-act="cfg-slides-lt" data-v="${v}" data-tip="${tip}">${t}</button>`).join('')}</div></div>
         <div class="opt opt-grow"><span class="opt-l">${icon('layers')}Blocos</span><span class="bloco-list">${st.blocos.map(b => `<span class="bloco-chip"><input class="input input-sm" data-act="bl-nome" data-id="${b.id}" data-k="bl-${b.id}" value="${esc(b.nome)}" aria-label="Nome do bloco"><button class="btn btn-sm btn-ghost btn-icon" data-act="bl-del" data-id="${b.id}" data-tip="Excluir o bloco (os projetos ficam sem bloco)" aria-label="Excluir bloco">${icon('x')}</button></span>`).join('')}<button class="btn btn-sm" data-act="bl-add">${icon('plus')}Novo bloco</button></span></div>
       </div>
       <div class="table-wrap"><table class="table table-sm t-dir"><thead><tr><th>Projeto</th><th>Bloco</th><th class="c">Produtos</th><th>Sistema</th><th class="c">Prazo do time</th><th>Início dado pelo time</th><th class="c">Planejado × prazo</th></tr></thead><tbody>${linhas}</tbody></table></div></div>`;
@@ -4510,6 +4525,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     'proj-mods': d => modalModulosProjeto(d.id),
     'proj-acomp': d => modalAcompProjeto(d.id),
     'pj-sistema': d => Store.set(() => { const p = proj(d.id); p.sistema = p.sistema === d.v ? '' : d.v; }),
+    'cfg-slides-lt': d => Store.set(s => { s.config.slidesLinhaTempo = Number(d.v); }),
     'bl-add': () => { Store.set(s => { s.blocos.push({ id: Store.uid('b'), nome: `Bloco ${s.blocos.length + 1}` }); }); focarUltimo('[data-act="bl-nome"]'); },
     'bl-del': d => Store.set(s => { s.blocos = s.blocos.filter(b => b.id !== d.id); s.projetos.forEach(p => { if (p.bloco === d.id) p.bloco = ''; }); }),
     'cr-pptx': async () => { try { await Apresentacao.downloadCronograma(S()); UI.toast('PowerPoint baixado'); } catch (e) { console.error(e); UI.toast('Não foi possível gerar o PowerPoint', 'error'); } },

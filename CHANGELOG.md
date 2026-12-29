@@ -4,6 +4,10 @@ Tudo o que mudou no Capacity Calculator, versão por versão (do mais recente pa
 O mesmo conteúdo aparece na ferramenta em **Manual › Histórico de alterações** (`#/manual/historico`).
 Gerado por `node tools/gerar-changelog.js` a partir de `assets/js/manual.js` — edite lá, não aqui.
 
+## v1.12.4 — 29/12/2026 · Linha do tempo em 1 ou 2 slides
+
+- **Novo:** Opção "Linha do tempo no PowerPoint": 1 slide (padrão) ou 2 slides, com os projetos divididos e as linhas maiores. A quebra cai entre blocos sempre que possível, e as duas partes usam a mesma escala de datas. _(Manual: Passo 3 · Cronograma)_
+
 ## v1.12.3 — 29/12/2026 · Linha do tempo do PowerPoint mais larga
 
 - **Melhoria:** As colunas de projeto, produtos e sistema ficam do tamanho do maior nome, e a linha do tempo ganha o espaço que sobra. _(Manual: Passo 3 · Cronograma)_

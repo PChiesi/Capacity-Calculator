@@ -412,6 +412,7 @@
         <span class="row gap-1"><button class="btn" data-act="cr-slides">${icon('play')}Ver os slides</button><button class="btn btn-primary" data-act="cr-pptx">${icon('download')}PowerPoint para a diretoria</button></span></div>
       <div class="card-pad opts dir-opts">
         <div class="opt"><span class="opt-l">${icon('flag')}Prazo do time de projetos</span><span class="row gap-1 nowrap"><input class="input input-sm num-in w-num" type="text" inputmode="numeric" autocomplete="off" data-act="cfg-prazo" data-k="cfg-prazo" value="${cfg.prazoMeses === '' || cfg.prazoMeses == null ? 2 : cfg.prazoMeses}" aria-label="Meses antes do fim de vigência"><span class="muted">meses antes do fim de vigência</span></span></div>
+        <div class="opt"><span class="opt-l">${icon('gantt')}Linha do tempo no PowerPoint</span><div class="segmented" role="group">${[['1', '1 slide', 'Todos os projetos num slide só'], ['2', '2 slides', 'Divide os projetos em dois slides, com linhas maiores e mais detalhadas (quebra entre blocos sempre que possível)']].map(([v, t, tip]) => `<button class="${String(cfg.slidesLinhaTempo || 1) === v ? 'on' : ''}" data-act="cfg-slides-lt" data-v="${v}" data-tip="${tip}">${t}</button>`).join('')}</div></div>
         <div class="opt opt-grow"><span class="opt-l">${icon('layers')}Blocos</span><span class="bloco-list">${st.blocos.map(b => `<span class="bloco-chip"><input class="input input-sm" data-act="bl-nome" data-id="${b.id}" data-k="bl-${b.id}" value="${esc(b.nome)}" aria-label="Nome do bloco"><button class="btn btn-sm btn-ghost btn-icon" data-act="bl-del" data-id="${b.id}" data-tip="Excluir o bloco (os projetos ficam sem bloco)" aria-label="Excluir bloco">${icon('x')}</button></span>`).join('')}<button class="btn btn-sm" data-act="bl-add">${icon('plus')}Novo bloco</button></span></div>
       </div>
       <div class="table-wrap"><table class="table table-sm t-dir"><thead><tr><th>Projeto</th><th>Bloco</th><th class="c">Produtos</th><th>Sistema</th><th class="c">Prazo do time</th><th>Início dado pelo time</th><th class="c">Planejado × prazo</th></tr></thead><tbody>${linhas}</tbody></table></div></div>`;
@@ -868,6 +869,7 @@
     'proj-mods': d => modalModulosProjeto(d.id),
     'proj-acomp': d => modalAcompProjeto(d.id),
     'pj-sistema': d => Store.set(() => { const p = proj(d.id); p.sistema = p.sistema === d.v ? '' : d.v; }),
+    'cfg-slides-lt': d => Store.set(s => { s.config.slidesLinhaTempo = Number(d.v); }),
     'bl-add': () => { Store.set(s => { s.blocos.push({ id: Store.uid('b'), nome: `Bloco ${s.blocos.length + 1}` }); }); focarUltimo('[data-act="bl-nome"]'); },
     'bl-del': d => Store.set(s => { s.blocos = s.blocos.filter(b => b.id !== d.id); s.projetos.forEach(p => { if (p.bloco === d.id) p.bloco = ''; }); }),
     'cr-pptx': async () => { try { await Apresentacao.downloadCronograma(S()); UI.toast('PowerPoint baixado'); } catch (e) { console.error(e); UI.toast('Não foi possível gerar o PowerPoint', 'error'); } },
