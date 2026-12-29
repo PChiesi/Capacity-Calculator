@@ -80,7 +80,7 @@
             <li><b>Planejado × prazo:</b> compara os dias úteis do cronograma com os dias úteis da janela do time. <i>Cabe</i> (com a folga) ou <i>N dias a mais</i>, que é quanto o trabalho precisa começar antes do início dado. Aparece no resumo, nos indicadores e como colchete em cima da linha do tempo (azul cabe, vermelho não cabe).</li>
             <li><b>Blocos:</b> crie quantos quiser, dê nome e escolha o bloco de cada projeto. A linha do tempo, o resumo e o PowerPoint agrupam os projetos por bloco, na ordem dos blocos; os sem bloco ficam no fim.</li>
             <li><b>Produtos e sistema:</b> quantidade de produtos do projeto e se eles usam <i>Só core</i> ou <i>Core + cotador</i>. Só aparecem no cronograma e nos slides.</li>
-            <li><b>PowerPoint para a diretoria:</b> resumo com os números e a visão por bloco, linha do tempo por bloco, tabela comparativa e pontos de atenção. Com muitos projetos, a linha do tempo e a tabela se dividem em mais slides. <i>Ver os slides</i> abre a mesma apresentação na tela Apresentação, para mostrar em tela cheia ou salvar em PDF.</li></ul></li>
+            <li><b>PowerPoint para a diretoria:</b> resumo com os números e a visão por bloco, linha do tempo por bloco, tabela comparativa e pontos de atenção. A linha do tempo cabe sempre em um slide só (as linhas se ajustam à quantidade de projetos), com os anos em faixa e todos os meses. Com muitos projetos, a tabela se divide em mais slides. <i>Ver os slides</i> abre a mesma apresentação na tela Apresentação, para mostrar em tela cheia ou salvar em PDF.</li></ul></li>
       </ul>` },
     { id: 'alocacao', grupo: 'passos', titulo: 'Passo 4 · Esforço e pessoas', html: `
       <ul>
@@ -186,6 +186,11 @@
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
+    { versao: '1.12.1', data: '2026-12-29', titulo: 'Linha do tempo do PowerPoint em um slide', itens: [
+      { tipo: 'melhoria', secao: 'cronograma', texto: 'No PowerPoint para a diretoria, a linha do tempo cabe sempre em um slide só, qualquer que seja a quantidade de projetos.' },
+      { tipo: 'melhoria', secao: 'cronograma', texto: 'Os anos aparecem em faixas destacadas e todos os meses aparecem embaixo (com muitos meses, só a inicial).' },
+      { tipo: 'melhoria', secao: 'cronograma', texto: 'A faixa do prazo do time de projetos ficou mais grossa e a coluna de prazo da linha do tempo saiu.' },
+    ] },
     { versao: '1.12', data: '2026-12-29', titulo: 'Cronograma para a diretoria', itens: [
       { tipo: 'novo', secao: 'cronograma', texto: 'Prazo do time de projetos: por padrão 2 meses antes do fim de vigência (ajustável) ou a data de cada projeto. O cronograma compara o tempo planejado com esse prazo, no resumo, nos indicadores e na linha do tempo.' },
       { tipo: 'novo', secao: 'cronograma', texto: 'Blocos definidos por você: os projetos aparecem agrupados em linhas na linha do tempo, no resumo e nos slides.' },

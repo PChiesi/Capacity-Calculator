@@ -4,6 +4,12 @@ Tudo o que mudou no Capacity Calculator, versão por versão (do mais recente pa
 O mesmo conteúdo aparece na ferramenta em **Manual › Histórico de alterações** (`#/manual/historico`).
 Gerado por `node tools/gerar-changelog.js` a partir de `assets/js/manual.js` — edite lá, não aqui.
 
+## v1.12.1 — 29/12/2026 · Linha do tempo do PowerPoint em um slide
+
+- **Melhoria:** No PowerPoint para a diretoria, a linha do tempo cabe sempre em um slide só, qualquer que seja a quantidade de projetos. _(Manual: Passo 3 · Cronograma)_
+- **Melhoria:** Os anos aparecem em faixas destacadas e todos os meses aparecem embaixo (com muitos meses, só a inicial). _(Manual: Passo 3 · Cronograma)_
+- **Melhoria:** A faixa do prazo do time de projetos ficou mais grossa e a coluna de prazo da linha do tempo saiu. _(Manual: Passo 3 · Cronograma)_
+
 ## v1.12 — 29/12/2026 · Cronograma para a diretoria
 
 - **Novo:** Prazo do time de projetos: por padrão 2 meses antes do fim de vigência (ajustável) ou a data de cada projeto. O cronograma compara o tempo planejado com esse prazo, no resumo, nos indicadores e na linha do tempo. _(Manual: Passo 3 · Cronograma)_
