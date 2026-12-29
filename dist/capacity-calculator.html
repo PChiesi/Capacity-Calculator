@@ -1007,6 +1007,12 @@ details.man-s { margin-bottom: 8px; }
 .kpis-6 { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 .t-res td:first-child { min-width: 190px; }
 
+.tag-reap { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 11px; text-transform: none; letter-spacing: 0; color: #fff; background: var(--green); vertical-align: 1px; }
+.tag-reap.nao { background: #8F5E00; }
+.g-tag { font-size: 10.5px; font-weight: 700; }
+.g-tag.sim { fill: var(--green); } .g-tag.nao { fill: #8F5E00; }
+.sel-reap { width: 205px; } .sel-reap.reap-sim { color: var(--green); font-weight: 600; } .sel-reap.reap-nao { color: #8F5E00; font-weight: 600; }
+
 </style>
 </head>
 <body>
@@ -1845,7 +1851,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       { id: 'a3', nome: 'Publicação em produção', dias: 3, dedicacao: 0.5, ativo: true },
       { id: 'a4', nome: 'Piloto', dias: 15, dedicacao: 0.25, ativo: true },
     ],
-    blocos: [{ id: 'b1', nome: 'Canais digitais' }, { id: 'b2', nome: 'Produtos novos' }, { id: 'b3', nome: 'Base e gestão' }],
+    blocos: [{ id: 'b1', nome: 'Canais digitais', reap: 'nao' }, { id: 'b2', nome: 'Produtos novos', reap: 'sim' }, { id: 'b3', nome: 'Base e gestão' }],
     projetos: [
       { id: 'p1', nome: 'Portal do cliente', dias: 110, fim: '2027-06-30', cor: '#006729', modulos: {}, bloco: 'b1', produtos: 4, sistema: 'cotador' },
       { id: 'p2', nome: 'Aplicativo de vendas', dias: 80, fim: '2027-04-30', cor: '#00A3A8', modulos: {}, bloco: 'b1', produtos: 2, sistema: 'cotador' },
@@ -1932,7 +1938,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       modulos: p.modulos || {}, acomp: p.acomp || {},
       bloco: p.bloco || '', produtos: p.produtos === '' || p.produtos == null ? '' : Number(p.produtos), sistema: p.sistema === 'cotador' || p.sistema === 'core' ? p.sistema : '', prazoInicio: p.prazoInicio || '', semPrazo: !!p.semPrazo,
     }));
-    s.blocos = (s.blocos || []).map(b => ({ id: b.id || uid('b'), nome: b.nome || 'Bloco' }));
+    s.blocos = (s.blocos || []).map(b => ({ id: b.id || uid('b'), nome: b.nome || 'Bloco', reap: b.reap === 'sim' || b.reap === 'nao' ? b.reap : '' }));
     s.acompanhamento = (s.acompanhamento || []).map(f => ({ id: f.id || uid('a'), nome: f.nome || 'Acompanhamento', dias: f.dias === '' || f.dias == null ? '' : Number(f.dias), dedicacao: f.dedicacao == null || f.dedicacao === '' ? 0.5 : Number(f.dedicacao), ativo: f.ativo !== false, modo: f.modo === 'data' ? 'data' : 'dias', ate: f.ate || '' }));
     s.demandas = (s.demandas || []).map(d => Object.assign({ id: d.id || uid('d'), nome: '', jornada: '', inicio: '', fim: '', horas: s.config.cargaDiaria, reap: 0 }, d));
     s.feriados = [...new Set((s.feriados || []).filter(Boolean))].sort();
@@ -2032,6 +2038,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   };
   const TRI = m => `T${Math.floor(m / 3) + 1}`;
 
+  const REAP = { sim: { t: 'Com reaproveitamento', cls: 'sim' }, nao: { t: 'Sem reaproveitamento', cls: 'nao' } };
   const SISTEMA = { core: 'Só core', cotador: 'Core + cotador' };
   /** "3 produtos · Core + cotador" (só o que estiver preenchido) */
   function infoProdutos(p) {
@@ -2040,7 +2047,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
   const clipTxt = (t, n) => (String(t).length > n ? String(t).slice(0, n - 1) + '…' : String(t));
   /** Nomes à esquerda fixos; o desenho rola na horizontal quando a escala não cabe */
-  function gantt(state, crs, { hoje = Calc.toDay(new Date().toISOString()), escala = 'meses', recuperacao = null, prazo = null, grupoDe = null } = {}) {
+  function gantt(state, crs, { hoje = Calc.toDay(new Date().toISOString()), escala = 'meses', recuperacao = null, prazo = null, grupoDe = null, tagGrupo = null } = {}) {
     const rows = crs.filter(c => c.inicio != null);
     // uma linha por projeto e, embaixo do projeto atrasado, a linha da recuperação
     const recDe = cr => recuperacao && recuperacao.get(cr.projeto.id);
@@ -2103,7 +2110,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     itens.forEach(({ cr, rec, grupo, n }, i) => {
       const y = TOP + i * ROW;
       if (grupo !== undefined) {
-        lbl += `<rect x="0" y="${y + 3}" width="${LBL}" height="${ROW - 6}" class="g-grp-bg"/><text x="12" y="${y + ROW / 2 + 4}" class="g-grp">${esc(clipTxt(grupo || 'Sem bloco', 26))} <tspan class="g-grp-n">· ${n}</tspan></text>`;
+        lbl += `<rect x="0" y="${y + 3}" width="${LBL}" height="${ROW - 6}" class="g-grp-bg"/><text x="12" y="${y + ROW / 2 + 4}" class="g-grp">${esc(clipTxt(grupo || 'Sem bloco', tagGrupo && tagGrupo(grupo) ? 16 : 26))} <tspan class="g-grp-n">· ${n}</tspan></text>${tagGrupo && tagGrupo(grupo) ? `<text x="${LBL - 10}" y="${y + ROW / 2 + 4}" text-anchor="end" class="g-tag ${tagGrupo(grupo).cls}">${esc(tagGrupo(grupo).t)}</text>` : ''}`;
         p += `<rect x="0" y="${y + 3}" width="${PLOT}" height="${ROW - 6}" class="g-grp-bg"/>`;
         return;
       }
@@ -2243,7 +2250,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     return fs.length ? `<div class="legend"><b class="lg-t">Acompanhamento depois da entrega:</b>${fs.map(f => `<span><i class="lg-acomp" style="--c:${corFase(state, f.id)}"></i>${esc(f.nome)}</span>`).join('')}</div>` : '';
   }
 
-  window.Charts = { ESCALAS, SISTEMA, infoProdutos, gantt, legendaFases, corFase, capacity, barrasModulos, legendaModulos, corModulo, mesCurto, fmtD, num, PALETA };
+  window.Charts = { ESCALAS, SISTEMA, REAP, infoProdutos, gantt, legendaFases, corFase, capacity, barrasModulos, legendaModulos, corModulo, mesCurto, fmtD, num, PALETA };
 })();
 
 </script>
@@ -3005,6 +3012,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     const crs = state.projetos.map(p => Calc.cronograma(state, p));
     const ok = crs.filter(c => c.inicio != null);
     const ordem = new Map((state.blocos || []).map((b, i) => [b.id, i]));
+    const reapDe = nome => { const b = (state.blocos || []).find(x => x.nome === nome); return b ? b.reap || '' : ''; };
     const nomeBloco = p => { const b = (state.blocos || []).find(x => x.id === p.bloco); return b ? b.nome : ''; };
     const idx = c => (ordem.has(c.projeto.bloco) ? ordem.get(c.projeto.bloco) : 1e6);
     const lista = ok.map((c, i) => [c, i]).sort((a, b) => idx(a[0]) - idx(b[0]) || a[1] - b[1]).map(x => {
@@ -3018,9 +3026,9 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     const ini = lista.length ? Math.min(...lista.map(x => Math.min(x.cr.inicio, x.pz ? x.pz.inicio : x.cr.inicio))) : null;
     const fim = lista.length ? Math.max(...lista.map(x => Math.max(x.cr.fimUtil, x.cr.fimAcompanhamento || 0))) : null;
     const blocos = [];
-    lista.forEach(x => { let b = blocos.find(y => y.nome === x.bloco); if (!b) blocos.push(b = { nome: x.bloco, itens: [] }); b.itens.push(x); });
+    lista.forEach(x => { let b = blocos.find(y => y.nome === x.bloco); if (!b) blocos.push(b = { nome: x.bloco, reap: reapDe(x.bloco), itens: [] }); b.itens.push(x); });
     const meses = Number(state.config.prazoMeses ?? 2);
-    return { lista, agrupa, fora, prod, comProd, core: sis('core'), cotador: sis('cotador'), ini, fim, blocos, meses, nTotal: state.projetos.length,
+    return { lista, agrupa, reapDe, temReap: (state.blocos || []).some(b => b.reap), fora, prod, comProd, core: sis('core'), cotador: sis('cotador'), ini, fim, blocos, meses, nTotal: state.projetos.length,
       st: state, date: new Date().toLocaleDateString('pt-BR') };
   }
   const prazoDesc = m => `Prazo do time de projetos: ${plural(m.meses, 'mês', 'meses')} antes do fim de vigência${m.lista.some(x => x.pz && x.pz.proprio) ? ' (ou a data própria do projeto)' : ''}`;
@@ -3057,7 +3065,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     card(R, T, M + 2 * (cw + 20), cy, cw, 150, 'Maior diferença', maior ? `+${maior.pz.diferenca}` : '0', maior ? `dias úteis em ${clip(maior.cr.projeto.nome, cw - 60, 12)}` : 'nenhum projeto passa do prazo', maior ? C.r : C.g7);
     card(R, T, M + 3 * (cw + 20), cy, cw, 150, 'Produtos considerados', m.comProd ? String(m.prod) : '—', m.comProd ? `${plural(m.core.length, 'projeto', 'projetos')} só core · ${m.cotador.length} com cotador` : 'informe a quantidade de produtos no cronograma', C.azul);
     // por bloco
-    const ty = cy + 180, cols = [['Bloco', 300, 'l'], ['Projetos', 110, 'c'], ['Produtos', 110, 'c'], ['Só core', 110, 'c'], ['Com cotador', 120, 'c'], ['Início', 130, 'c'], ['Fim de vigência', 140, 'c'], ['Dentro do prazo', 148, 'c']];
+    const ty = cy + 180, cols = [['Bloco', 220, 'l'], ['Reaproveitamento', 180, 'c'], ['Projetos', 90, 'c'], ['Produtos', 90, 'c'], ['Só core', 90, 'c'], ['Com cotador', 110, 'c'], ['Início', 120, 'c'], ['Fim de vigência', 130, 'c'], ['Dentro do prazo', 138, 'c']];
     T(M, ty, 600, 22, m.agrupa ? 'Por bloco' : 'Visão geral', { size: 15, bold: true });
     let x = M; R(M, ty + 30, W - 2 * M, 30, C.g9, { r: 6 });
     cols.forEach(([t, w, a]) => { T(x + 12, ty + 30, w - 24, 30, t, { size: 11.5, bold: true, color: C.w, valign: 'm', align: a }); x += w; });
@@ -3066,10 +3074,10 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     mostrar.forEach((b, k) => {
       const y = ty + 64 + k * 34; if (k % 2 === 0) R(M, y, W - 2 * M, 34, C.g0);
       const it = b.itens, okb = it.filter(z => z.pz && z.pz.cabe).length, npb = it.filter(z => z.pz).length;
-      const vals = [b.nome || 'Sem bloco', String(it.length), it.some(z => z.cr.projeto.produtos !== '' && z.cr.projeto.produtos != null) ? String(it.reduce((s, z) => s + (Number(z.cr.projeto.produtos) || 0), 0)) : '—',
+      const vals = [b.nome || 'Sem bloco', b.reap === 'sim' ? 'Com reaproveitamento' : b.reap === 'nao' ? 'Sem reaproveitamento' : '—', String(it.length), it.some(z => z.cr.projeto.produtos !== '' && z.cr.projeto.produtos != null) ? String(it.reduce((s, z) => s + (Number(z.cr.projeto.produtos) || 0), 0)) : '—',
         String(it.filter(z => z.cr.projeto.sistema === 'core').length), String(it.filter(z => z.cr.projeto.sistema === 'cotador').length),
         dd(Math.min(...it.map(z => z.cr.inicio))), dd(Math.max(...it.map(z => z.cr.fimUtil))), npb ? `${okb}/${npb}` : '—'];
-      let xx = M; cols.forEach(([, w, a], j) => { T(xx + 12, y, w - 24, 34, j === 0 ? clip(vals[j], w - 24, 13) : vals[j], { size: 13, bold: j === 0 || j === 7, valign: 'm', align: a, color: j === 7 && okb < npb ? C.r : C.ink }); xx += w; });
+      let xx = M; cols.forEach(([, w, a], j) => { T(xx + 12, y, w - 24, 34, j === 0 ? clip(vals[j], w - 24, 13) : vals[j], { size: j === 1 ? 12 : 13, bold: j === 0 || j === 8 || (j === 1 && !!b.reap), valign: 'm', align: a, color: j === 8 && okb < npb ? C.r : j === 1 ? (b.reap === 'sim' ? C.g7 : b.reap === 'nao' ? C.amber : C.muted) : C.ink }); xx += w; });
     });
     if (blocos.length > maxL) T(M, ty + 64 + maxL * 34 + 6, 600, 16, `+ ${blocos.length - maxL} blocos no detalhe dos próximos slides`, { size: 11, color: C.muted });
     return S;
@@ -3126,7 +3134,14 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     R(x0, baseY - 2, W - 2 * M, 1.5, C.gray);
     itens.forEach((it, k) => {
       const y = baseY + k * ROW;
-      if (it.grupo !== undefined) { R(x0, y + 1, L - x0 - 8, ROW - 2, C.g1, { r: 3 }); T(x0 + 6, y + 1, L - x0 - 12, ROW - 2, clip(`${(it.grupo || 'Sem bloco').toUpperCase()}  ·  ${plural(it.n, 'projeto', 'projetos')}${it.cont ? ' (continuação)' : ''}`, L - x0 - 12, fs), { size: fs * 0.95, bold: true, color: C.g7, valign: 'm' }); return; }
+      if (it.grupo !== undefined) {
+        // faixa do bloco atravessa a linha do tempo (a linha do bloco não tem barras), com a tag de reaproveitamento logo depois do nome
+        R(x0, y + 1, Rr - x0, ROW - 2, C.g1, { r: 3 });
+        const txt = `${(it.grupo || 'Sem bloco').toUpperCase()}  ·  ${plural(it.n, 'projeto', 'projetos')}${it.cont ? ' (continuação)' : ''}`, tw0 = txt.length * fs * 0.62 + 8;
+        T(x0 + 6, y + 1, tw0, ROW - 2, txt, { size: fs * 0.95, bold: true, color: C.g7, valign: 'm' });
+        if (it.reap) { const tt = it.reap === 'sim' ? 'Com reaproveitamento' : 'Sem reaproveitamento', tw = tt.length * fs * 0.56 + 14, hh = Math.max(8, ROW - 8); R(x0 + 6 + tw0 + 6, y + (ROW - hh) / 2, tw, hh, it.reap === 'sim' ? C.g7 : C.amber, { r: Math.min(8, hh / 2) }); T(x0 + 6 + tw0 + 6, y + (ROW - hh) / 2, tw, hh, tt, { size: fs * 0.85, bold: true, color: C.w, align: 'c', valign: 'm' }); }
+        return;
+      }
       const { cr, pz } = it, p = cr.projeto;
       T(x0, y, cN - 8, ROW, clip(p.nome, cN - 8, fs), { size: fs, bold: true, valign: 'm' });
       T(x0 + cN, y, cP, ROW, prodTxt(p), { size: fs, valign: 'm', align: 'c' });
@@ -3199,7 +3214,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     const m = modelCron(st);
     const linhasTL = [];
     let g;
-    m.lista.forEach(x => { if (m.agrupa && x.bloco !== g) { g = x.bloco; linhasTL.push({ grupo: g, n: m.lista.filter(y => y.bloco === g).length }); } linhasTL.push(x); });
+    m.lista.forEach(x => { if (m.agrupa && x.bloco !== g) { g = x.bloco; linhasTL.push({ grupo: g, reap: m.reapDe(g), n: m.lista.filter(y => y.bloco === g).length }); } linhasTL.push(x); });
     // 1 slide (padrão) ou 2 slides mais detalhados, quebrando de preferência entre blocos
     let pagTL = [linhasTL];
     if (Number(st.config.slidesLinhaTempo) === 2 && linhasTL.length > 3) {
@@ -3208,7 +3223,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       linhasTL.forEach((x, k) => { if (k > 0 && x.grupo !== undefined && Math.abs(k - meio) < melhor) { melhor = Math.abs(k - meio); corte = k; } });
       if (melhor > linhasTL.length / 4) corte = Math.round(meio);
       const b = linhasTL.slice(corte);
-      if (b[0].grupo === undefined && m.agrupa) { const h = linhasTL.slice(0, corte).reverse().find(x => x.grupo !== undefined); if (h) b.unshift({ grupo: h.grupo, n: h.n, cont: true }); }
+      if (b[0].grupo === undefined && m.agrupa) { const h = linhasTL.slice(0, corte).reverse().find(x => x.grupo !== undefined); if (h) b.unshift({ grupo: h.grupo, reap: h.reap, n: h.n, cont: true }); }
       pagTL = [linhasTL.slice(0, corte), b];
     }
     const POR2 = 12, pagTab = [];
@@ -3405,7 +3420,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
         <li><b>Para a diretoria</b> (só no cronograma):
           <ul><li><b>Prazo do time de projetos:</b> por padrão, os <i>2 meses antes do fim de vigência</i> (o número de meses é ajustável). O início do prazo é o mesmo dia, N meses antes, ou o dia útil seguinte. Cada projeto pode ter a sua própria data em <i>Início dado pelo time</i>. Em <i>Prazo do time</i>, desmarque o projeto que não deve ter a faixa de prazo: ele sai da comparação, da linha do tempo e dos slides (fica "sem prazo").</li>
             <li><b>Planejado × prazo:</b> compara os dias úteis do cronograma com os dias úteis da janela do time. <i>Cabe</i> (com a folga) ou <i>N dias a mais</i>, que é quanto o trabalho precisa começar antes do início dado. Aparece no resumo, nos indicadores e como colchete em cima da linha do tempo (azul cabe, vermelho não cabe).</li>
-            <li><b>Blocos:</b> crie quantos quiser, dê nome e escolha o bloco de cada projeto. A linha do tempo, o resumo e o PowerPoint agrupam os projetos por bloco, na ordem dos blocos; os sem bloco ficam no fim.</li>
+            <li><b>Blocos:</b> crie quantos quiser, dê nome e escolha o bloco de cada projeto. A linha do tempo, o resumo e o PowerPoint agrupam os projetos por bloco, na ordem dos blocos; os sem bloco ficam no fim. Cada bloco pode ter a tag <i>Com reaproveitamento</i> ou <i>Sem reaproveitamento</i>, que aparece no resumo, na linha do tempo e nos slides para ajudar a justificar os prazos.</li>
             <li><b>Produtos e sistema:</b> quantidade de produtos do projeto e se eles usam <i>Só core</i> ou <i>Core + cotador</i>. Só aparecem no cronograma e nos slides.</li>
             <li><b>PowerPoint para a diretoria:</b> resumo com os números e a visão por bloco, linha do tempo por bloco, tabela comparativa e pontos de atenção. A linha do tempo cabe em um slide só (as linhas se ajustam à quantidade de projetos), com os anos em faixa e todos os meses. Em <i>Linha do tempo no PowerPoint</i>, escolha <i>2 slides</i> para dividir os projetos em dois slides mais detalhados (a quebra cai entre blocos sempre que possível). Com muitos projetos, a tabela se divide em mais slides. <i>Ver os slides</i> abre a mesma apresentação na tela Apresentação, para mostrar em tela cheia ou salvar em PDF.</li></ul></li>
       </ul>` },
@@ -3513,6 +3528,9 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
   /* ----- Histórico de alterações (mais recente primeiro) -----
      tipo: novo | melhoria | correcao. secao: id da seção do Manual (opcional). */
   const HISTORICO = [
+    { versao: '1.12.5', data: '2026-12-29', titulo: 'Tag de reaproveitamento nos blocos', itens: [
+      { tipo: 'novo', secao: 'cronograma', texto: 'Cada bloco pode ter a tag "Com reaproveitamento" ou "Sem reaproveitamento". Ela aparece no resumo, na linha do tempo e no PowerPoint (na faixa do bloco e na tabela por bloco), para ajudar a justificar os prazos.' },
+    ] },
     { versao: '1.12.4', data: '2026-12-29', titulo: 'Linha do tempo em 1 ou 2 slides', itens: [
       { tipo: 'novo', secao: 'cronograma', texto: 'Opção "Linha do tempo no PowerPoint": 1 slide (padrão) ou 2 slides, com os projetos divididos e as linhas maiores. A quebra cai entre blocos sempre que possível, e as duas partes usam a mesma escala de datas.' },
     ] },
@@ -4047,9 +4065,10 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
   function porBloco(st, crs) {
     const ordem = new Map(st.blocos.map((b, i) => [b.id, i]));
     const nome = cr => { const b = st.blocos.find(x => x.id === cr.projeto.bloco); return b ? b.nome : ''; };
+    const tag = n => { const b = st.blocos.find(x => x.nome === n); return b && Charts.REAP[b.reap] || null; };
     const idx = cr => (ordem.has(cr.projeto.bloco) ? ordem.get(cr.projeto.bloco) : 1e6);
     const lista = crs.map((c, i) => [c, i]).sort((a, b) => idx(a[0]) - idx(b[0]) || a[1] - b[1]).map(x => x[0]);
-    return { lista, nome, agrupa: st.blocos.length > 0 && crs.some(c => ordem.has(c.projeto.bloco)) };
+    return { lista, nome, tag, agrupa: st.blocos.length > 0 && crs.some(c => ordem.has(c.projeto.bloco)) };
   }
   const prazoTxt = pz => (pz.cabe ? (pz.diferenca < 0 ? `cabe, sobram ${-pz.diferenca} dias` : 'cabe no prazo') : `${pz.diferenca} dias a mais`);
   const badgePrazo = pz => (pz ? `<span class="badge ${pz.cabe ? 'badge-success' : 'badge-danger'}" data-tip="${pz.cabe ? 'O planejado cabe na janela dada pelo time de projetos' : `O planejado começa ${pz.antecedencia} dias úteis antes do início dado pelo time de projetos`}">${prazoTxt(pz)}</span>` : '—');
@@ -4069,7 +4088,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
       <div class="card-pad opts dir-opts">
         <div class="opt"><span class="opt-l">${icon('flag')}Prazo do time de projetos</span><span class="row gap-1 nowrap"><input class="input input-sm num-in w-num" type="text" inputmode="numeric" autocomplete="off" data-act="cfg-prazo" data-k="cfg-prazo" value="${cfg.prazoMeses === '' || cfg.prazoMeses == null ? 2 : cfg.prazoMeses}" aria-label="Meses antes do fim de vigência"><span class="muted">meses antes do fim de vigência</span></span></div>
         <div class="opt"><span class="opt-l">${icon('gantt')}Linha do tempo no PowerPoint</span><div class="segmented" role="group">${[['1', '1 slide', 'Todos os projetos num slide só'], ['2', '2 slides', 'Divide os projetos em dois slides, com linhas maiores e mais detalhadas (quebra entre blocos sempre que possível)']].map(([v, t, tip]) => `<button class="${String(cfg.slidesLinhaTempo || 1) === v ? 'on' : ''}" data-act="cfg-slides-lt" data-v="${v}" data-tip="${tip}">${t}</button>`).join('')}</div></div>
-        <div class="opt opt-grow"><span class="opt-l">${icon('layers')}Blocos</span><span class="bloco-list">${st.blocos.map(b => `<span class="bloco-chip"><input class="input input-sm" data-act="bl-nome" data-id="${b.id}" data-k="bl-${b.id}" value="${esc(b.nome)}" aria-label="Nome do bloco"><button class="btn btn-sm btn-ghost btn-icon" data-act="bl-del" data-id="${b.id}" data-tip="Excluir o bloco (os projetos ficam sem bloco)" aria-label="Excluir bloco">${icon('x')}</button></span>`).join('')}<button class="btn btn-sm" data-act="bl-add">${icon('plus')}Novo bloco</button></span></div>
+        <div class="opt opt-grow"><span class="opt-l">${icon('layers')}Blocos</span><span class="bloco-list">${st.blocos.map(b => `<span class="bloco-chip"><input class="input input-sm" data-act="bl-nome" data-id="${b.id}" data-k="bl-${b.id}" value="${esc(b.nome)}" aria-label="Nome do bloco"><select class="input input-sm sel-reap ${b.reap ? 'reap-' + b.reap : ''}" data-act="bl-reap" data-id="${b.id}" aria-label="Reaproveitamento do bloco" data-tip="Tag do bloco: tem reaproveitamento ou não (ajuda a justificar os prazos)"><option value="">Reaproveitamento?</option><option value="sim" ${b.reap === 'sim' ? 'selected' : ''}>Com reaproveitamento</option><option value="nao" ${b.reap === 'nao' ? 'selected' : ''}>Sem reaproveitamento</option></select><button class="btn btn-sm btn-ghost btn-icon" data-act="bl-del" data-id="${b.id}" data-tip="Excluir o bloco (os projetos ficam sem bloco)" aria-label="Excluir bloco">${icon('x')}</button></span>`).join('')}<button class="btn btn-sm" data-act="bl-add">${icon('plus')}Novo bloco</button></span></div>
       </div>
       <div class="table-wrap"><table class="table table-sm t-dir"><thead><tr><th>Projeto</th><th>Bloco</th><th class="c">Produtos</th><th>Sistema</th><th class="c">Prazo do time</th><th>Início dado pelo time</th><th class="c">Planejado × prazo</th></tr></thead><tbody>${linhas}</tbody></table></div></div>`;
   }
@@ -4088,7 +4107,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     const pzs = [...pzMap.values()], dentro = pzs.filter(z => z.cabe).length;
     const grp = porBloco(st, crs), okG = grp.lista.filter(c => c.inicio != null);
     let gAnt;
-    const resumo = grp.lista.map(c => (grp.agrupa && grp.nome(c) !== gAnt ? `<tr class="tr-grp"><td colspan="9">${esc((gAnt = grp.nome(c)) || 'Sem bloco')}</td></tr>` : '') + resumoLinha(c)).join('');
+    const resumo = grp.lista.map(c => (grp.agrupa && grp.nome(c) !== gAnt ? `<tr class="tr-grp"><td colspan="9">${esc((gAnt = grp.nome(c)) || 'Sem bloco')}${grp.tag(gAnt) ? ` <span class="tag-reap ${grp.tag(gAnt).cls}">${grp.tag(gAnt).t}</span>` : ''}</td></tr>` : '') + resumoLinha(c)).join('');
     function resumoLinha(c) { const pz = pzMap.get(c.projeto.id); return  `<tr class="${c.inicio == null ? 'off' : ''}"><td><span class="pdot" style="background:${c.projeto.cor}"></span><b>${esc(c.projeto.nome)}</b>${Charts.infoProdutos(c.projeto) ? `<small class="muted d-block">${esc(Charts.infoProdutos(c.projeto))}</small>` : ''}</td>
       <td class="c">${c.dias == null ? '—' : int(c.dias)}</td><td class="c">${c.projeto.fim ? fmtIso(c.projeto.fim) : '<span class="badge badge-warning">sem data</span>'}</td>
       <td class="c strong">${fmtD(c.inicio)}</td><td class="c ${c.diasCronograma > c.dias ? 'amber-t strong' : ''}" ${c.diasCronograma > c.dias ? `data-tip="Os módulos pedem mais dias que os ${int(c.dias)} informados: vale o mínimo de cada módulo e o projeto começa antes"` : ''}>${c.diasCronograma == null ? '—' : int(c.diasCronograma)}</td><td class="c">${pz ? fmtD(pz.inicio) : '—'}${pz && pz.proprio ? ' <span class="badge badge-info" data-tip="Data própria do projeto">próprio</span>' : ''}</td><td class="c">${pz ? int(pz.dias) : '—'}</td><td class="c">${badgePrazo(pz)}</td><td class="c">${c.fimAcompanhamento != null ? fmtD(c.fimAcompanhamento) : '—'}</td></tr>`; }
@@ -4114,7 +4133,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
         ${stat('Módulos com menos de 1 dia', int(meio), st.config.menorQue1 === 'divide' ? 'dividem o dia com o vizinho' : 'contados como 1 dia inteiro', meio ? 'amber' : '')}</div>
       ${ok.length ? `<div class="card card-pad mt-3"><div class="card-title"><div><h3>Linha do tempo</h3><span class="hint">Passe o mouse numa barra para ver as datas do módulo. ◆ = fim de vigência. Colchete em cima = prazo do time de projetos (azul cabe, vermelho não cabe). Nas escalas maiores, role para os lados.</span></div>
           <div class="gantt-tools"><span class="opt-l">Escala</span><div class="segmented" role="group">${Object.entries(Charts.ESCALAS).map(([k, e]) => `<button class="${escalaGantt() === k ? 'on' : ''}" data-act="gantt-escala" data-v="${k}">${e.nome}</button>`).join('')}</div></div></div>
-        ${Charts.gantt(st, okG, { escala: escalaGantt(), recuperacao: recMap, prazo: pzMap, grupoDe: grp.agrupa ? c => grp.nome(c) : null })}${Charts.legendaModulos(st, new Set(ok.flatMap(c => c.linhas.map(l => l.modulo.id))))}${Charts.legendaFases(st, new Set(ok.flatMap(c => c.acompanhamento.map(a => a.fase.id))))}${recs.length ? '<div class="legend"><span><i class="lg-perdido"></i>Dias de atraso (antes do início do planejamento)</span><span><i style="background:var(--red)"></i>Recuperação: pessoas a mais até o fim de vigência</span></div>' : ''}</div>`
+        ${Charts.gantt(st, okG, { escala: escalaGantt(), recuperacao: recMap, prazo: pzMap, grupoDe: grp.agrupa ? c => grp.nome(c) : null, tagGrupo: grp.tag })}${Charts.legendaModulos(st, new Set(ok.flatMap(c => c.linhas.map(l => l.modulo.id))))}${Charts.legendaFases(st, new Set(ok.flatMap(c => c.acompanhamento.map(a => a.fase.id))))}${recs.length ? '<div class="legend"><span><i class="lg-perdido"></i>Dias de atraso (antes do início do planejamento)</span><span><i style="background:var(--red)"></i>Recuperação: pessoas a mais até o fim de vigência</span></div>' : ''}</div>`
         : `<div class="card mt-3"><div class="empty">${icon('gantt')}<b>Nada para mostrar ainda</b><span>Informe os dias úteis e o fim de vigência dos projetos no <a href="#/projetos">passo 2</a>.</span></div></div>`}
       ${cardRecuperacao(recs)}
       <div class="card mt-3"><div class="card-head"><h3>Resumo por projeto</h3><span class="hint">Prazo do time de projetos: ${st.config.prazoMeses ?? 2} ${Number(st.config.prazoMeses ?? 2) === 1 ? 'mês' : 'meses'} antes do fim de vigência, ou a data própria do projeto.</span></div><div class="table-wrap"><table class="table table-sm t-res">
@@ -4480,6 +4499,7 @@ ${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     'pj-produtos': (e, d) => { if (!numeroOk(e)) return; const n = lerNum(e.target.value); Store.set(() => { proj(d.id).produtos = n === '' || n == null ? '' : Math.max(0, Math.round(n)); }); },
     'pj-temprazo': (e, d) => Store.set(() => { proj(d.id).semPrazo = !e.target.checked; }),
     'pj-prazo': (e, d) => { const v = dataDoCampo(e); if (v !== undefined) Store.set(() => { proj(d.id).prazoInicio = v; }); },
+    'bl-reap': (e, d) => Store.set(s => { const b = s.blocos.find(x => x.id === d.id); if (b) b.reap = e.target.value; }),
     'bl-nome': (e, d) => Store.set(s => { const b = s.blocos.find(x => x.id === d.id); if (b) b.nome = e.target.value.trim() || 'Bloco'; }),
     'cfg-prazo': e => { if (!numeroOk(e)) return; const n = lerNum(e.target.value); Store.set(s => { s.config.prazoMeses = n === '' || n == null ? 2 : Math.max(0, Math.min(60, Math.round(n))); }); },
     'proj-cor': (e, d) => Store.set(() => { proj(d.id).cor = e.target.value; }),

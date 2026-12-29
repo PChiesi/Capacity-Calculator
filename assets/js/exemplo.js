@@ -21,7 +21,7 @@
       { id: 'a3', nome: 'Publicação em produção', dias: 3, dedicacao: 0.5, ativo: true },
       { id: 'a4', nome: 'Piloto', dias: 15, dedicacao: 0.25, ativo: true },
     ],
-    blocos: [{ id: 'b1', nome: 'Canais digitais' }, { id: 'b2', nome: 'Produtos novos' }, { id: 'b3', nome: 'Base e gestão' }],
+    blocos: [{ id: 'b1', nome: 'Canais digitais', reap: 'nao' }, { id: 'b2', nome: 'Produtos novos', reap: 'sim' }, { id: 'b3', nome: 'Base e gestão' }],
     projetos: [
       { id: 'p1', nome: 'Portal do cliente', dias: 110, fim: '2027-06-30', cor: '#006729', modulos: {}, bloco: 'b1', produtos: 4, sistema: 'cotador' },
       { id: 'p2', nome: 'Aplicativo de vendas', dias: 80, fim: '2027-04-30', cor: '#00A3A8', modulos: {}, bloco: 'b1', produtos: 2, sistema: 'cotador' },

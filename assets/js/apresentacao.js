@@ -194,6 +194,7 @@
     const crs = state.projetos.map(p => Calc.cronograma(state, p));
     const ok = crs.filter(c => c.inicio != null);
     const ordem = new Map((state.blocos || []).map((b, i) => [b.id, i]));
+    const reapDe = nome => { const b = (state.blocos || []).find(x => x.nome === nome); return b ? b.reap || '' : ''; };
     const nomeBloco = p => { const b = (state.blocos || []).find(x => x.id === p.bloco); return b ? b.nome : ''; };
     const idx = c => (ordem.has(c.projeto.bloco) ? ordem.get(c.projeto.bloco) : 1e6);
     const lista = ok.map((c, i) => [c, i]).sort((a, b) => idx(a[0]) - idx(b[0]) || a[1] - b[1]).map(x => {
@@ -207,9 +208,9 @@
     const ini = lista.length ? Math.min(...lista.map(x => Math.min(x.cr.inicio, x.pz ? x.pz.inicio : x.cr.inicio))) : null;
     const fim = lista.length ? Math.max(...lista.map(x => Math.max(x.cr.fimUtil, x.cr.fimAcompanhamento || 0))) : null;
     const blocos = [];
-    lista.forEach(x => { let b = blocos.find(y => y.nome === x.bloco); if (!b) blocos.push(b = { nome: x.bloco, itens: [] }); b.itens.push(x); });
+    lista.forEach(x => { let b = blocos.find(y => y.nome === x.bloco); if (!b) blocos.push(b = { nome: x.bloco, reap: reapDe(x.bloco), itens: [] }); b.itens.push(x); });
     const meses = Number(state.config.prazoMeses ?? 2);
-    return { lista, agrupa, fora, prod, comProd, core: sis('core'), cotador: sis('cotador'), ini, fim, blocos, meses, nTotal: state.projetos.length,
+    return { lista, agrupa, reapDe, temReap: (state.blocos || []).some(b => b.reap), fora, prod, comProd, core: sis('core'), cotador: sis('cotador'), ini, fim, blocos, meses, nTotal: state.projetos.length,
       st: state, date: new Date().toLocaleDateString('pt-BR') };
   }
   const prazoDesc = m => `Prazo do time de projetos: ${plural(m.meses, 'mês', 'meses')} antes do fim de vigência${m.lista.some(x => x.pz && x.pz.proprio) ? ' (ou a data própria do projeto)' : ''}`;
@@ -246,7 +247,7 @@
     card(R, T, M + 2 * (cw + 20), cy, cw, 150, 'Maior diferença', maior ? `+${maior.pz.diferenca}` : '0', maior ? `dias úteis em ${clip(maior.cr.projeto.nome, cw - 60, 12)}` : 'nenhum projeto passa do prazo', maior ? C.r : C.g7);
     card(R, T, M + 3 * (cw + 20), cy, cw, 150, 'Produtos considerados', m.comProd ? String(m.prod) : '—', m.comProd ? `${plural(m.core.length, 'projeto', 'projetos')} só core · ${m.cotador.length} com cotador` : 'informe a quantidade de produtos no cronograma', C.azul);
     // por bloco
-    const ty = cy + 180, cols = [['Bloco', 300, 'l'], ['Projetos', 110, 'c'], ['Produtos', 110, 'c'], ['Só core', 110, 'c'], ['Com cotador', 120, 'c'], ['Início', 130, 'c'], ['Fim de vigência', 140, 'c'], ['Dentro do prazo', 148, 'c']];
+    const ty = cy + 180, cols = [['Bloco', 220, 'l'], ['Reaproveitamento', 180, 'c'], ['Projetos', 90, 'c'], ['Produtos', 90, 'c'], ['Só core', 90, 'c'], ['Com cotador', 110, 'c'], ['Início', 120, 'c'], ['Fim de vigência', 130, 'c'], ['Dentro do prazo', 138, 'c']];
     T(M, ty, 600, 22, m.agrupa ? 'Por bloco' : 'Visão geral', { size: 15, bold: true });
     let x = M; R(M, ty + 30, W - 2 * M, 30, C.g9, { r: 6 });
     cols.forEach(([t, w, a]) => { T(x + 12, ty + 30, w - 24, 30, t, { size: 11.5, bold: true, color: C.w, valign: 'm', align: a }); x += w; });
@@ -255,10 +256,10 @@
     mostrar.forEach((b, k) => {
       const y = ty + 64 + k * 34; if (k % 2 === 0) R(M, y, W - 2 * M, 34, C.g0);
       const it = b.itens, okb = it.filter(z => z.pz && z.pz.cabe).length, npb = it.filter(z => z.pz).length;
-      const vals = [b.nome || 'Sem bloco', String(it.length), it.some(z => z.cr.projeto.produtos !== '' && z.cr.projeto.produtos != null) ? String(it.reduce((s, z) => s + (Number(z.cr.projeto.produtos) || 0), 0)) : '—',
+      const vals = [b.nome || 'Sem bloco', b.reap === 'sim' ? 'Com reaproveitamento' : b.reap === 'nao' ? 'Sem reaproveitamento' : '—', String(it.length), it.some(z => z.cr.projeto.produtos !== '' && z.cr.projeto.produtos != null) ? String(it.reduce((s, z) => s + (Number(z.cr.projeto.produtos) || 0), 0)) : '—',
         String(it.filter(z => z.cr.projeto.sistema === 'core').length), String(it.filter(z => z.cr.projeto.sistema === 'cotador').length),
         dd(Math.min(...it.map(z => z.cr.inicio))), dd(Math.max(...it.map(z => z.cr.fimUtil))), npb ? `${okb}/${npb}` : '—'];
-      let xx = M; cols.forEach(([, w, a], j) => { T(xx + 12, y, w - 24, 34, j === 0 ? clip(vals[j], w - 24, 13) : vals[j], { size: 13, bold: j === 0 || j === 7, valign: 'm', align: a, color: j === 7 && okb < npb ? C.r : C.ink }); xx += w; });
+      let xx = M; cols.forEach(([, w, a], j) => { T(xx + 12, y, w - 24, 34, j === 0 ? clip(vals[j], w - 24, 13) : vals[j], { size: j === 1 ? 12 : 13, bold: j === 0 || j === 8 || (j === 1 && !!b.reap), valign: 'm', align: a, color: j === 8 && okb < npb ? C.r : j === 1 ? (b.reap === 'sim' ? C.g7 : b.reap === 'nao' ? C.amber : C.muted) : C.ink }); xx += w; });
     });
     if (blocos.length > maxL) T(M, ty + 64 + maxL * 34 + 6, 600, 16, `+ ${blocos.length - maxL} blocos no detalhe dos próximos slides`, { size: 11, color: C.muted });
     return S;
@@ -315,7 +316,14 @@
     R(x0, baseY - 2, W - 2 * M, 1.5, C.gray);
     itens.forEach((it, k) => {
       const y = baseY + k * ROW;
-      if (it.grupo !== undefined) { R(x0, y + 1, L - x0 - 8, ROW - 2, C.g1, { r: 3 }); T(x0 + 6, y + 1, L - x0 - 12, ROW - 2, clip(`${(it.grupo || 'Sem bloco').toUpperCase()}  ·  ${plural(it.n, 'projeto', 'projetos')}${it.cont ? ' (continuação)' : ''}`, L - x0 - 12, fs), { size: fs * 0.95, bold: true, color: C.g7, valign: 'm' }); return; }
+      if (it.grupo !== undefined) {
+        // faixa do bloco atravessa a linha do tempo (a linha do bloco não tem barras), com a tag de reaproveitamento logo depois do nome
+        R(x0, y + 1, Rr - x0, ROW - 2, C.g1, { r: 3 });
+        const txt = `${(it.grupo || 'Sem bloco').toUpperCase()}  ·  ${plural(it.n, 'projeto', 'projetos')}${it.cont ? ' (continuação)' : ''}`, tw0 = txt.length * fs * 0.62 + 8;
+        T(x0 + 6, y + 1, tw0, ROW - 2, txt, { size: fs * 0.95, bold: true, color: C.g7, valign: 'm' });
+        if (it.reap) { const tt = it.reap === 'sim' ? 'Com reaproveitamento' : 'Sem reaproveitamento', tw = tt.length * fs * 0.56 + 14, hh = Math.max(8, ROW - 8); R(x0 + 6 + tw0 + 6, y + (ROW - hh) / 2, tw, hh, it.reap === 'sim' ? C.g7 : C.amber, { r: Math.min(8, hh / 2) }); T(x0 + 6 + tw0 + 6, y + (ROW - hh) / 2, tw, hh, tt, { size: fs * 0.85, bold: true, color: C.w, align: 'c', valign: 'm' }); }
+        return;
+      }
       const { cr, pz } = it, p = cr.projeto;
       T(x0, y, cN - 8, ROW, clip(p.nome, cN - 8, fs), { size: fs, bold: true, valign: 'm' });
       T(x0 + cN, y, cP, ROW, prodTxt(p), { size: fs, valign: 'm', align: 'c' });
@@ -388,7 +396,7 @@
     const m = modelCron(st);
     const linhasTL = [];
     let g;
-    m.lista.forEach(x => { if (m.agrupa && x.bloco !== g) { g = x.bloco; linhasTL.push({ grupo: g, n: m.lista.filter(y => y.bloco === g).length }); } linhasTL.push(x); });
+    m.lista.forEach(x => { if (m.agrupa && x.bloco !== g) { g = x.bloco; linhasTL.push({ grupo: g, reap: m.reapDe(g), n: m.lista.filter(y => y.bloco === g).length }); } linhasTL.push(x); });
     // 1 slide (padrão) ou 2 slides mais detalhados, quebrando de preferência entre blocos
     let pagTL = [linhasTL];
     if (Number(st.config.slidesLinhaTempo) === 2 && linhasTL.length > 3) {
@@ -397,7 +405,7 @@
       linhasTL.forEach((x, k) => { if (k > 0 && x.grupo !== undefined && Math.abs(k - meio) < melhor) { melhor = Math.abs(k - meio); corte = k; } });
       if (melhor > linhasTL.length / 4) corte = Math.round(meio);
       const b = linhasTL.slice(corte);
-      if (b[0].grupo === undefined && m.agrupa) { const h = linhasTL.slice(0, corte).reverse().find(x => x.grupo !== undefined); if (h) b.unshift({ grupo: h.grupo, n: h.n, cont: true }); }
+      if (b[0].grupo === undefined && m.agrupa) { const h = linhasTL.slice(0, corte).reverse().find(x => x.grupo !== undefined); if (h) b.unshift({ grupo: h.grupo, reap: h.reap, n: h.n, cont: true }); }
       pagTL = [linhasTL.slice(0, corte), b];
     }
     const POR2 = 12, pagTab = [];

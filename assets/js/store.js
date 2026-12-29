@@ -64,7 +64,7 @@
       modulos: p.modulos || {}, acomp: p.acomp || {},
       bloco: p.bloco || '', produtos: p.produtos === '' || p.produtos == null ? '' : Number(p.produtos), sistema: p.sistema === 'cotador' || p.sistema === 'core' ? p.sistema : '', prazoInicio: p.prazoInicio || '', semPrazo: !!p.semPrazo,
     }));
-    s.blocos = (s.blocos || []).map(b => ({ id: b.id || uid('b'), nome: b.nome || 'Bloco' }));
+    s.blocos = (s.blocos || []).map(b => ({ id: b.id || uid('b'), nome: b.nome || 'Bloco', reap: b.reap === 'sim' || b.reap === 'nao' ? b.reap : '' }));
     s.acompanhamento = (s.acompanhamento || []).map(f => ({ id: f.id || uid('a'), nome: f.nome || 'Acompanhamento', dias: f.dias === '' || f.dias == null ? '' : Number(f.dias), dedicacao: f.dedicacao == null || f.dedicacao === '' ? 0.5 : Number(f.dedicacao), ativo: f.ativo !== false, modo: f.modo === 'data' ? 'data' : 'dias', ate: f.ate || '' }));
     s.demandas = (s.demandas || []).map(d => Object.assign({ id: d.id || uid('d'), nome: '', jornada: '', inicio: '', fim: '', horas: s.config.cargaDiaria, reap: 0 }, d));
     s.feriados = [...new Set((s.feriados || []).filter(Boolean))].sort();

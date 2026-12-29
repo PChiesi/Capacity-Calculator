@@ -27,6 +27,7 @@
   };
   const TRI = m => `T${Math.floor(m / 3) + 1}`;
 
+  const REAP = { sim: { t: 'Com reaproveitamento', cls: 'sim' }, nao: { t: 'Sem reaproveitamento', cls: 'nao' } };
   const SISTEMA = { core: 'Só core', cotador: 'Core + cotador' };
   /** "3 produtos · Core + cotador" (só o que estiver preenchido) */
   function infoProdutos(p) {
@@ -35,7 +36,7 @@
   }
   const clipTxt = (t, n) => (String(t).length > n ? String(t).slice(0, n - 1) + '…' : String(t));
   /** Nomes à esquerda fixos; o desenho rola na horizontal quando a escala não cabe */
-  function gantt(state, crs, { hoje = Calc.toDay(new Date().toISOString()), escala = 'meses', recuperacao = null, prazo = null, grupoDe = null } = {}) {
+  function gantt(state, crs, { hoje = Calc.toDay(new Date().toISOString()), escala = 'meses', recuperacao = null, prazo = null, grupoDe = null, tagGrupo = null } = {}) {
     const rows = crs.filter(c => c.inicio != null);
     // uma linha por projeto e, embaixo do projeto atrasado, a linha da recuperação
     const recDe = cr => recuperacao && recuperacao.get(cr.projeto.id);
@@ -98,7 +99,7 @@
     itens.forEach(({ cr, rec, grupo, n }, i) => {
       const y = TOP + i * ROW;
       if (grupo !== undefined) {
-        lbl += `<rect x="0" y="${y + 3}" width="${LBL}" height="${ROW - 6}" class="g-grp-bg"/><text x="12" y="${y + ROW / 2 + 4}" class="g-grp">${esc(clipTxt(grupo || 'Sem bloco', 26))} <tspan class="g-grp-n">· ${n}</tspan></text>`;
+        lbl += `<rect x="0" y="${y + 3}" width="${LBL}" height="${ROW - 6}" class="g-grp-bg"/><text x="12" y="${y + ROW / 2 + 4}" class="g-grp">${esc(clipTxt(grupo || 'Sem bloco', tagGrupo && tagGrupo(grupo) ? 16 : 26))} <tspan class="g-grp-n">· ${n}</tspan></text>${tagGrupo && tagGrupo(grupo) ? `<text x="${LBL - 10}" y="${y + ROW / 2 + 4}" text-anchor="end" class="g-tag ${tagGrupo(grupo).cls}">${esc(tagGrupo(grupo).t)}</text>` : ''}`;
         p += `<rect x="0" y="${y + 3}" width="${PLOT}" height="${ROW - 6}" class="g-grp-bg"/>`;
         return;
       }
@@ -238,5 +239,5 @@
     return fs.length ? `<div class="legend"><b class="lg-t">Acompanhamento depois da entrega:</b>${fs.map(f => `<span><i class="lg-acomp" style="--c:${corFase(state, f.id)}"></i>${esc(f.nome)}</span>`).join('')}</div>` : '';
   }
 
-  window.Charts = { ESCALAS, SISTEMA, infoProdutos, gantt, legendaFases, corFase, capacity, barrasModulos, legendaModulos, corModulo, mesCurto, fmtD, num, PALETA };
+  window.Charts = { ESCALAS, SISTEMA, REAP, infoProdutos, gantt, legendaFases, corFase, capacity, barrasModulos, legendaModulos, corModulo, mesCurto, fmtD, num, PALETA };
 })();
